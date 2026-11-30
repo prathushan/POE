@@ -792,15 +792,15 @@
               <div class="vote-grid">
                 <div class="vote-cell c-for">
                   <label>For</label>
-                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vf} /><span class="pct">%</span></div>
+                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vf} on:input={() => { const n = parseFloat(vf); if (n < 0) vf = 0; else if (n > 100) vf = 100; }} /><span class="pct">%</span></div>
                 </div>
                 <div class="vote-cell c-against">
                   <label>Against</label>
-                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vag} /><span class="pct">%</span></div>
+                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vag} on:input={() => { const n = parseFloat(vag); if (n < 0) vag = 0; else if (n > 100) vag = 100; }} /><span class="pct">%</span></div>
                 </div>
                 <div class="vote-cell c-abstain">
                   <label>Independent</label>
-                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vab} /><span class="pct">%</span></div>
+                  <div class="vote-field"><input type="number" min="0" max="100" step="1" placeholder="0.00" bind:value={vab} on:input={() => { const n = parseFloat(vab); if (n < 0) vab = 0; else if (n > 100) vab = 100; }} /><span class="pct">%</span></div>
                 </div>
               </div>
 
@@ -808,7 +808,7 @@
                 <span class="vote-total-label">Total percentage</span>
                 <span class="vote-total-val" class:over={voteTotal > 100}>{voteTotal.toFixed(2)}% / 100.00%</span>
               </div>
-              <div class="vote-bar"><div class="vote-bar-fill" class:over={voteTotal > 100} style="width:{Math.min(100, voteTotal)}%"></div></div>
+              <div class="vote-bar"><div class="vote-bar-fill" class:over={voteTotal > 100} style="width:{Math.max(0, Math.min(100, voteTotal))}%"></div></div>
 
               <div class="vote-foot">
                 <button class="vote-save" on:click={() => saveVotes(pv.id)}>

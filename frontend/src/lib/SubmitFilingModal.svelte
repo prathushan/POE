@@ -310,6 +310,7 @@
       if (!company_name || !registrant_cik || !proposal_topic || !meeting_date || !primary_file) {
         alert("Please fill all required (*) fields and upload the supporting PDF."); return;
       }
+      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("company_name", company_name);
       fd.append("registrant_cik", registrant_cik);
       fd.append("proposal_topic", proposal_topic === "Other" ? proposal_topic_other : proposal_topic);
@@ -343,6 +344,7 @@
       if (!edit_id || !company_name || !registrant_cik || !proposal_topic || !meeting_date) {
         alert("Please select a proposal and fill all required (*) fields."); return;
       }
+      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("id", edit_id);
       fd.append("company_name", company_name);
       fd.append("registrant_cik", registrant_cik);
@@ -555,7 +557,7 @@
                 </div>
                 <div class="form-row">
                   <label>Registrant CIK <span class="req">*</span></label>
-                  <input bind:value={registrant_cik} placeholder="10-digit CIK" />
+                  <input bind:value={registrant_cik} inputmode="numeric" maxlength="10" oninput={() => registrant_cik = registrant_cik.replace(/\D/g, "").slice(0, 10)} placeholder="10-digit CIK" />
                   <div class="helper">Don't have a CIK? <a href="https://www.sec.gov/submit-filings/filer-support-resources/how-do-i-guides/filer-id-cik" target="_blank" rel="noreferrer">Sign up for a CIK number →</a></div>
                 </div>
               </div>
@@ -934,7 +936,10 @@
      so they match the design system exactly. Only the extras live here. */
   .submit-modal { max-width: 820px; }
   /* No divider line above the footer buttons (client preference) */
-  .submit-modal .form-actions { border-top: none; padding-top: 0; }
+  /* Keep the footer buttons clickable above any open dropdown's full-screen backdrop
+     (.ms-backdrop z-index:40) so Submit fires on the FIRST click, not the second.
+     Below the dropdown menus (z-index:50) so an open menu still renders over it. */
+  .submit-modal .form-actions { border-top: none; padding-top: 0; position: relative; z-index: 45; }
 
   .form-section-title .auto {
     text-transform: none; letter-spacing: 0; color: var(--g4); font-weight: 400;

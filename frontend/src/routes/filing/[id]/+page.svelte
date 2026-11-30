@@ -142,7 +142,7 @@
     <div class="card-body">
       {#if isLegacy}
         <!-- ─── LEGACY STANDALONE EXEMPT SOLICITATION ─── -->
-        <p class="date">Filed {fmt(record.created_at)}</p>
+        <p class="date">Submitted to POE {fmt(record.created_at)}</p>
         <div class="section">
           <h4>PROXY INFORMATION</h4>
           <div class="grid">
@@ -166,7 +166,7 @@
           <div class="top-left">
             <h2 class="company">{record.company_name || "-"}<span class="badge {record.proxy_status || 'pending'}">{statusLabel}</span></h2>
             <p class="date">
-              Filed: {fmt(record.created_at)} · Filer: {record.filer_name || "-"}
+              Submitted to POE: {fmt(record.created_at)} · Filer: {record.filer_name || "-"}
             </p>
           </div>
 
@@ -232,7 +232,7 @@
         <!-- LIFECYCLE STRIP -->
         <div class="lifecycle">
           <div class="step done">
-            <span class="dot"></span><span class="step-label">PROPOSAL FILED</span>
+            <span class="dot"></span><span class="step-label">SUBMITTED TO POE</span>
             <span class="step-sub">{fmt(record.created_at)}</span>
           </div>
           <div class="step {noAction ? 'done' : ''}">

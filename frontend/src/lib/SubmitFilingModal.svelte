@@ -65,13 +65,30 @@
   // ── Company typeahead (New Proposal) ──
   // Match ignoring spaces/punctuation so "PaloAlto" finds "Palo Alto Networks, Inc."
   const normName = (s) => (s || "").toString().toLowerCase().replace(/[^a-z0-9]/g, "");
+  // For fuzzy company matching only: also drop a leading "the" so "The Home Depot"
+  // matches SEC's "HOME DEPOT, INC.". Keep normName for display/keys.
+  const coreName = (s) => (s || "").toString().toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "").replace(/^the(?=.)/, "");
+  const nameMatch = (a, b) => { const x = coreName(a), y = coreName(b); return !!x && !!y && (x === y || x.startsWith(y) || y.startsWith(x)); };
+  // Typeahead match: the query must start the NAME (ignoring a leading "The") — so
+  // "r" surfaces companies that begin with R, not "New York …Retirement Fund" that
+  // merely contains a word starting with R. Mirrors a normal autocomplete.
+  const nameStarts = (name, query) => {
+    const q = normName(query);
+    if (!q) return false;
+    return normName(name).startsWith(q) || coreName(name).startsWith(q);
+  };
   let companies = $state([]);
   let companiesLoaded = false;
   let showCompanyDd = $state(false);
   let companyResults = $derived(
-    company_name.trim().length >= 2
+    company_name.trim().length >= 1
       ? companies
-          .filter((c) => normName(c.company_name).includes(normName(company_name)))
+          // Only show POE companies that actually carry a CIK. The CIK-less rows come
+          // from legacy exempt solicitations (target name only; the stored CIK is the
+          // FILER's, so companies.js returns null) — they add no CIK and only confuse.
+          // Every such company is covered by the SEC EDGAR fallback below, which always
+          // supplies the real registrant CIK.
+          .filter((c) => c.company_cik && !/^0+$/.test(c.company_cik.trim()) && nameStarts(c.company_name, company_name))
           .slice(0, 8)
       : []
   );
@@ -102,7 +119,7 @@
     if (new Date(year, Number(month) - 1, Number(day)) < todayMidnight) year += 1;
     return `${year}-${month}-${day}`;
   }
-  function pickCompany(c) {
+  async function pickCompany(c) {
     company_name = c.company_name;
     registrant_cik = c.company_cik || "";
     if (c.meeting_date) {
@@ -110,8 +127,30 @@
       meetingDateInput = isoToMdy(meeting_date);
       meeting_date_known = false;
     }
-    edgarResults = [];
     showCompanyDd = false;
+    // Some POE records were imported without a CIK ("add CIK"). Rather than leave
+    // the required field blank, backfill it from SEC EDGAR by exact name match.
+    if (!registrant_cik) {
+      const match = (list) => list.find((e) => nameMatch(e.company_name, c.company_name) && e.company_cik);
+      let hit = match(edgarResults);
+      // Try the full name, then a cleaned query (drop leading "The" and a trailing
+      // corporate suffix) so "The Coca-Cola Company" still reaches "COCA-COLA CO".
+      // Only accept a result that actually name-matches — never a blind first hit,
+      // so an ambiguous search can't fill the WRONG CIK.
+      if (!hit) {
+        const cleaned = c.company_name.replace(/^the\s+/i, "").replace(/,?\s*(incorporated|inc|corp|corporation|company|companies|co|holdings|group|plc|ltd|llc)\b.*$/i, "").trim();
+        for (const q of [c.company_name, cleaned]) {
+          if (!q) continue;
+          try {
+            const res = await fetch("/api/filings/edgar-lookup?q=" + encodeURIComponent(q));
+            hit = match(res.ok ? await res.json() : []);
+          } catch {}
+          if (hit) break;
+        }
+      }
+      if (hit?.company_cik) registrant_cik = hit.company_cik;
+    }
+    edgarResults = [];
   }
 
   // ── EDGAR fallback (scope §8): registrants not yet on POE ──
@@ -120,14 +159,27 @@
   function lookupEdgar(q) {
     clearTimeout(edgarTimer);
     const term = (q || "").trim();
-    if (term.length < 3) { edgarResults = []; return; }
+    // Fire at 1 char to match the POE typeahead threshold, so EDGAR's CIK-bearing
+    // rows appear at the same time as POE rows (and collapse the CIK-less ones).
+    if (term.length < 1) { edgarResults = []; return; }
     edgarTimer = setTimeout(async () => {
       try {
         const res = await fetch("/api/filings/edgar-lookup?q=" + encodeURIComponent(term));
         const data = res.ok ? await res.json() : [];
-        // hide EDGAR rows for companies already surfaced from POE (by CIK)
+        // hide EDGAR rows for companies already surfaced from POE (by CIK), and
+        // collapse share-class duplicates — a single CIK can return multiple
+        // tickers with the SAME name (e.g. Berkshire BRK-A/BRK-B), which would
+        // otherwise produce duplicate {#each} keys and crash the dropdown.
         const poeCiks = new Set(companies.map((c) => (c.company_cik || "").padStart(10, "0")));
-        edgarResults = data.filter((c) => !poeCiks.has(c.company_cik)).slice(0, 6);
+        const seen = new Set();
+        const out = [];
+        for (const c of data) {
+          if (poeCiks.has(c.company_cik) || seen.has(c.company_cik)) continue;
+          seen.add(c.company_cik);
+          out.push(c);
+          if (out.length >= 6) break;
+        }
+        edgarResults = out;
       } catch {
         edgarResults = [];
       }
@@ -263,12 +315,35 @@
     primary_file = null; second_file = null; certify = false;
     proxyPreviewInterest = false;
     edgarResults = [];
+    formError = "";
   }
 
   function close() {
     open = false;
     mode = "";
     resetFields();
+  }
+
+  // True if the user has entered anything worth protecting from an accidental
+  // close (any mode). Used to gate the "discard?" confirm — defaults like
+  // meeting_date_known=false / exempt_agm_known=true don't count as entries.
+  function hasEntries() {
+    return !!(
+      company_name || registrant_cik || proposal_topic || proposal_topic_other ||
+      meetingDateInput || proposal_text || proxy_status ||
+      proposalSearch || parent_proposal_id || edit_id ||
+      (exclusion_bases && exclusion_bases.length) || noticeDateInput ||
+      def14a_link || item_number || voluntary_5m || exemptAgmInput ||
+      std_company || std_topic || std_contact || std_5m_ack ||
+      primary_file || second_file || certify || proxyPreviewInterest
+    );
+  }
+
+  // Close requested via ✕, backdrop, or Escape-with-no-open-dropdown. Warn
+  // before discarding typed entries so nothing is wiped without consent.
+  function requestClose() {
+    if (hasEntries() && !window.confirm("Discard this submission? Everything you've entered will be lost.")) return;
+    close();
   }
 
   function pickProposal(p) {
@@ -300,6 +375,15 @@
   // Inline (no-popup) confirmation shown after attaching a document.
   let attachNotice = $state("");
 
+  // Inline validation/error message shown in a banner at the top of the modal,
+  // instead of a native browser alert() (which blocks the page/thread until the
+  // user dismisses it). Cleared on each submit attempt and on reset.
+  let formError = $state("");
+  function showError(msg) {
+    formError = msg;
+    try { document.querySelector(".submit-modal .modal-body")?.scrollTo(0, 0); } catch {}
+  }
+
   // Validate/normalize a link: "" for empty, null for invalid (plain text), or a
   // proper https URL. Prepends https:// if the scheme is missing; requires a real host.
   function normalizeUrl(raw) {
@@ -311,17 +395,18 @@
   }
 
   async function submitFiling() {
-    if (!user) { alert("Please sign in first."); return; }
-    if (!certify) { alert("Please tick the certification box."); return; }
+    formError = "";
+    if (!user) { showError("Please sign in first."); return; }
+    if (!certify) { showError("Please tick the certification box."); return; }
 
     const fd = new FormData();
     fd.append("mode", mode);
 
     if (mode === "new") {
       if (!company_name || !registrant_cik || !proposal_topic || !primary_file) {
-        alert("Please fill all required (*) fields and upload the supporting PDF."); return;
+        showError("Please fill all required (*) fields and upload the supporting PDF."); return;
       }
-      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
+      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { showError("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("company_name", company_name);
       fd.append("registrant_cik", registrant_cik);
       fd.append("proposal_topic", proposal_topic === "Other" ? proposal_topic_other : proposal_topic);
@@ -333,7 +418,7 @@
       fd.append("primary_file", primary_file);
     } else if (mode === "no_action") {
       if (!parent_proposal_id || exclusion_bases.length === 0) {
-        alert("Please select a proposal and at least one exclusion basis."); return;
+        showError("Please select a proposal and at least one exclusion basis."); return;
       }
       fd.append("proposal_id", parent_proposal_id);
       fd.append("exclusion_basis", JSON.stringify(exclusion_bases));
@@ -342,11 +427,11 @@
       if (second_file) fd.append("response_file", second_file);
     } else if (mode === "exempt") {
       if (!parent_proposal_id || !voluntary_5m || !primary_file) {
-        alert("Please select a proposal, tick the $5M box, and upload the PDF."); return;
+        showError("Please select a proposal, tick the $5M box, and upload the PDF."); return;
       }
       if (def14a_link) {
         const u = normalizeUrl(def14a_link);
-        if (!u) { alert("Please enter a valid DEF 14A link (a web address), not plain text."); return; }
+        if (!u) { showError("Please enter a valid DEF 14A link (a web address), not plain text."); return; }
         def14a_link = u;
       }
       fd.append("proposal_id", parent_proposal_id);
@@ -358,9 +443,9 @@
     } else if (mode === "edit") {
       // Round-2 §7/§8: edit one of my own submitted proposals (PDF optional).
       if (!edit_id || !company_name || !registrant_cik || !proposal_topic) {
-        alert("Please select a proposal and fill all required (*) fields."); return;
+        showError("Please select a proposal and fill all required (*) fields."); return;
       }
-      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
+      { const d = registrant_cik.replace(/\D/g, ""); if (!d) { showError("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("id", edit_id);
       fd.append("company_name", company_name);
       fd.append("registrant_cik", registrant_cik);
@@ -372,9 +457,9 @@
       if (primary_file) fd.append("primary_file", primary_file);
     } else if (mode === "standalone") {
       if (!def14a_link || !std_company || !std_topic || !primary_file) {
-        alert("Please fill all required (*) fields and upload the proxy memo PDF."); return;
+        showError("Please fill all required (*) fields and upload the proxy memo PDF."); return;
       }
-      { const u = normalizeUrl(def14a_link); if (!u) { alert("Please enter a valid DEF 14A link (a web address), not plain text."); return; } fd.append("def14a_link", u); }
+      { const u = normalizeUrl(def14a_link); if (!u) { showError("Please enter a valid DEF 14A link (a web address), not plain text."); return; } fd.append("def14a_link", u); }
       fd.append("company_name", std_company);
       fd.append("subject", std_topic);
       fd.append("item_number", item_number);
@@ -382,7 +467,7 @@
       fd.append("voluntary_5m", std_5m_ack);
       fd.append("primary_file", primary_file);
     } else {
-      alert("Please choose what you'd like to do."); return;
+      showError("Please choose what you'd like to do."); return;
     }
 
     submitting = true;
@@ -425,27 +510,42 @@
           setTimeout(() => { window.location.reload(); }, 2800);
         }
       } else {
-        alert("Error: " + (data.message || "could not submit"));
+        showError(data.message || "Could not submit. Please try again.");
       }
     } catch (e) {
-      alert("Something went wrong.");
+      showError("Something went wrong. Please check your connection and try again.");
     } finally {
       if (!finishing) submitting = false;
     }
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key !== "Escape") return; if (confirmOpen) closeConfirm(); else if (open) close(); }} />
+<svelte:window onkeydown={(e) => {
+  if (e.key !== "Escape") return;
+  if (confirmOpen) { closeConfirm(); return; }
+  if (!open) return;
+  // Escape dismisses an open suggestion/dropdown first — not the whole form.
+  if (showCompanyDd) { showCompanyDd = false; return; }
+  if (proposalDdOpen) { proposalDdOpen = false; return; }
+  if (basisDdOpen) { basisDdOpen = false; return; }
+  requestClose();
+}} />
 
 {#if open}
-  <div class="modal-overlay active" onclick={close} role="presentation">
+  <div class="modal-overlay active" onclick={requestClose} role="presentation">
     <div class="modal submit-modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
       <div class="modal-header">
         <h3>{titles[mode]}</h3>
-        <button class="modal-close" onclick={close} aria-label="Close">×</button>
+        <button class="modal-close" onclick={requestClose} aria-label="Close">×</button>
       </div>
 
       <div class="modal-body">
+        {#if formError}
+          <div class="form-error" role="alert">
+            <span class="fe-icon">!</span>
+            <span>{formError}</span>
+          </div>
+        {/if}
         {#if attachNotice}
           <div class="attach-notice" role="status">
             <span class="an-check">✓</span>
@@ -507,7 +607,7 @@
                         {#each filteredProposals as p}
                           <button type="button" class="prop-item" onclick={() => pickForEdit(p)}>
                             <strong>{p.company_name}</strong>
-                            <small>{p.proposal_topic ?? "—"}{#if p.status} · {p.status}{/if}{#if p.created_at} · Filed {fmtDate(p.created_at)}{/if}</small>
+                            <small>{p.proposal_topic ?? "—"}{#if p.status} · {p.status}{/if}{#if p.created_at} · Submitted {fmtDate(p.created_at)}{/if}</small>
                           </button>
                         {/each}
                       </div>
@@ -555,7 +655,7 @@
                         {/each}
                         {#if edgarResults.length}
                           <div class="prop-divider">From SEC EDGAR — not yet on POE</div>
-                          {#each edgarResults as c (c.company_cik + "|" + c.company_name)}
+                          {#each edgarResults as c (c.company_cik)}
                             <button
                               type="button"
                               class="prop-item"
@@ -834,7 +934,7 @@
               {#if mode === "new"}
                 <label class="checkbox-row" style="margin-top:12px;">
                   <input type="checkbox" bind:checked={proxyPreviewInterest} />
-                  <span>I am interested in submitting an article to be possibly included in <strong>Proxy Preview 2027</strong>.</span>
+                  <span>I am interested in submitting an article to be possibly included in <strong>Proxy Preview</strong>.</span>
                 </label>
               {/if}
             </div>
@@ -869,7 +969,7 @@
         {:else}
           <p><strong>Your shareholder proposal has been submitted</strong> and is pending admin review.</p>
           <p class="cm-line"><span class="cm-dot">●</span> <strong>Be sure to return to update your resolution</strong> once you know if it has been included in the issuer's proxy statement, excluded, or withdrawn.</p>
-          <p class="cm-line"><span class="cm-dot">●</span> If you have an interest in submitting an article to be included in <strong>Proxy Preview 2027</strong> please review the
+          <p class="cm-line"><span class="cm-dot">●</span> If you have an interest in submitting an article to be included in <strong>Proxy Preview</strong> please review the
             {#if PROXY_PREVIEW_URL}<a href={PROXY_PREVIEW_URL} target="_blank" rel="noopener noreferrer">contribution instructions</a>.{:else}contribution instructions <span class="cm-soon">(link coming soon)</span>.{/if}
           </p>
         {/if}
@@ -912,7 +1012,7 @@
                 {#each filteredProposals as p}
                   <button type="button" class="prop-item" onclick={() => pickProposal(p)}>
                     <strong>{p.company_name}</strong>
-                    <small>{p.proposal_topic ?? "—"}{#if p.created_at} · Filed {fmtDate(p.created_at)}{/if}</small>
+                    <small>{p.proposal_topic ?? "—"}{#if p.created_at} · Submitted {fmtDate(p.created_at)}{/if}</small>
                   </button>
                 {/each}
               </div>
@@ -1058,6 +1158,18 @@
   .attach-notice .an-check {
     flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
     background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+
+  /* Inline validation banner — replaces blocking native alert() popups. */
+  .form-error {
+    display: flex; align-items: center; gap: 10px;
+    background: #fdecea; border: 1px solid #f5bcb6; color: #b3261e;
+    border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; line-height: 1.4;
+  }
+  .form-error .fe-icon {
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+    background: #b3261e; color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
   }
 
   /* Submission confirmation popup — matches the prototype's .confirm-popup/.confirm-card */

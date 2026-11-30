@@ -141,7 +141,7 @@
       <div class="pd-body">
         {#if isLegacy(record)}
           <!-- LEGACY STANDALONE -->
-          <p class="pd-date">Filed {fmt(record.created_at)}</p>
+          <p class="pd-date">Submitted to POE {fmt(record.created_at)}</p>
           {@render shareRow()}
           <div class="pd-section">
             <h4>PROXY INFORMATION</h4>
@@ -165,7 +165,7 @@
             <div class="pd-header-left">
               <h2 class="pd-company">{record.company_name || "-"}<span class="pd-badge {record.proxy_status || 'pending'}">{record.proxy_status ? record.proxy_status.charAt(0).toUpperCase() + record.proxy_status.slice(1) : "Pending"}</span></h2>
               <p class="pd-date">
-                Filed: {fmt(record.created_at)} · Filer: {record.filer_name || "-"}
+                Submitted to POE: {fmt(record.created_at)} · Filer: {record.filer_name || "-"}
               </p>
               {@render shareRow()}
             </div>
@@ -206,7 +206,7 @@
           </div>
 
           <div class="pd-life">
-            <div class="pd-step done"><span class="pd-dot"></span><span class="pd-l">PROPOSAL FILED</span><span class="pd-s">{fmt(record.created_at)}</span></div>
+            <div class="pd-step done"><span class="pd-dot"></span><span class="pd-l">SUBMITTED TO POE</span><span class="pd-s">{fmt(record.created_at)}</span></div>
             <div class="pd-step {noAction ? 'done' : ''}"><span class="pd-dot"></span><span class="pd-l">NO-ACTION</span><span class="pd-s">{noAction ? (noAction.notice_date ? fmt(noAction.notice_date) : "Filed") : "None on record"}</span></div>
             <div class="pd-step {record.proxy_status ? 'done' : ''}"><span class="pd-dot"></span><span class="pd-l">EXCLUSION</span><span class="pd-s">{record.proxy_status ? record.proxy_status.charAt(0).toUpperCase() + record.proxy_status.slice(1) : "Not yet known"}</span></div>
             <div class="pd-step {exempt ? 'done' : ''}"><span class="pd-dot"></span><span class="pd-l">EXEMPT SOLICITATION</span><span class="pd-s">{exempt ? "Filed" : "None on record"}</span></div>

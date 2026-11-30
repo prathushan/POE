@@ -11,6 +11,7 @@
   let filings = $state([]);
   let filtered = $state([]);
   let activeTab = $state("pending");
+  let loading = $state(true); // branded loader while the admin data loads (matches home)
 
   let stats = $state({
     pending: 0,
@@ -24,12 +25,15 @@
 
   onMount(async () => {
     const admin = localStorage.getItem("admin");
-    if (!admin) window.location.href = "/admin/login";
+    if (!admin) { window.location.href = "/admin/login"; return; }
 
-    const res = await fetch("/api/admin/filings");
-    filings = await res.json();
-
-    updateUI();
+    try {
+      const res = await fetch("/api/admin/filings");
+      filings = await res.json();
+      updateUI();
+    } finally {
+      loading = false;
+    }
   });
 
   function updateUI() {
@@ -387,6 +391,10 @@
   <div class="header"></div>
   <h2 class="title">Admin Dashboard</h2>
 
+  {#if loading}
+    <div class="poe-loader"><div class="poe-spinner"><span>POE</span></div><p>Loading dashboard…</p></div>
+  {:else}
+
   <!-- STATS -->
   <div class="stats">
     <div class="stat-card">
@@ -471,7 +479,7 @@
       <option value="no_na">Without No-Action</option>
       <option value="has_es">Has Exempt Solicitation</option>
       <option value="no_es">Without Exempt Solicitation</option>
-      <option value="pp_interest">Proxy Preview 2027 interest</option>
+      <option value="pp_interest">Proxy Preview</option>
     </select>
     <span class="filter-count">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
   </div>
@@ -500,7 +508,7 @@
             <td>
               <strong>{f.company_name || f.memo_submitter || "-"}</strong><br />
               <span class="sub">CIK: {f.company_cik || "-"}</span>
-              {#if f.proxy_preview_interest}<br /><span class="pp-tag">★ Proxy Preview 2027 interest</span>{/if}
+              {#if f.proxy_preview_interest}<br /><span class="pp-tag">★ Proxy Preview</span>{/if}
             </td>
 
             <td>{f.filer_name || f.memo_submitter || "-"}</td>
@@ -551,6 +559,7 @@
       <button class="pg-btn" disabled={currentPage === totalPages} on:click={() => currentPage++}>Next →</button>
     </div>
   {/if}
+  {/if}
 
   {#if showModal && selectedFiling}
     <div class="modal-overlay">
@@ -583,7 +592,7 @@
           {#if selectedFiling.filing_type === "exempt_solicitation" && !selectedFiling.proposal_id}
             <!-- ═══════ LEGACY STANDALONE EXEMPT (4th type — simple view) ═══════ -->
             <h2 class="main-title">Exempt Solicitation — {selectedFiling.subject || "-"}</h2>
-            <p class="date">Filed {fmtDate(selectedFiling.created_at)}</p>
+            <p class="date">Submitted to POE {fmtDate(selectedFiling.created_at)}</p>
             <div class="section">
               <h4>PROXY INFORMATION</h4>
               <div class="grid">
@@ -610,11 +619,11 @@
             {@const na = filings.find((x) => x.proposal_id === pv.id && x.filing_type === "no_action" && x.status !== "deleted")}
 
             <h2 class="main-title">{pv.company_name || "-"}</h2>
-            <p class="date">Filed {fmtDate(pv.created_at)} · Filer: {pv.filer_name || "-"}</p>
+            <p class="date">Submitted to POE {fmtDate(pv.created_at)} · Filer: {pv.filer_name || "-"}</p>
 
             <div class="lifecycle">
               <div class="step done">
-                <span class="dot"></span><span class="step-label">PROPOSAL FILED</span>
+                <span class="dot"></span><span class="step-label">SUBMITTED TO POE</span>
                 <span class="step-sub">{fmtDate(pv.created_at)}</span>
               </div>
               <div class="step {na ? 'done' : ''}">
@@ -664,7 +673,7 @@
                     </select>
                   {:else}{#if pv.proposal_topic}<span class="topic-chip">{pv.proposal_topic}</span>{:else}-{/if}{/if}</div>
                   <div>Annual Meeting</div><div>{#if editMode}<span class="edit-meeting"><input type="date" class="edit-input" bind:value={pv.meeting_date} /><select class="edit-input" bind:value={pv.meeting_date_known}><option value={false}>Estimated</option><option value={true}>Known</option></select></span>{:else}{pv.meeting_date ? fmtDate(pv.meeting_date) : "-"} <span class="muted">{pv.meeting_date_known ? "Confirmed" : "Estimated"}</span>{/if}</div>
-                  <div>Proxy Preview 2027</div><div>{#if pv.proxy_preview_interest}<span class="pp-interest">★ Interested</span>{:else}<span class="muted">Not interested</span>{/if}</div>
+                  <div>Proxy Preview</div><div>{#if pv.proxy_preview_interest}<span class="pp-interest">★ Interested</span>{:else}<span class="muted">Not interested</span>{/if}</div>
                 </div>
               </div>
               <div>
@@ -871,6 +880,19 @@
     padding: 40px 10px;
     background: var(--paper);
   }
+
+  /* Branded loading spinner — matches the home page loader */
+  .poe-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 90px 0; }
+  .poe-spinner {
+    width: 60px; height: 60px; border-radius: 50%;
+    border: 3px solid var(--g2); border-top-color: var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    animation: poe-spin 0.9s linear infinite;
+  }
+  .poe-spinner span { font-family: var(--serif); font-weight: 700; font-size: 15px; color: var(--blue); animation: poe-spin-rev 0.9s linear infinite; }
+  .poe-loader p { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g4); }
+  @keyframes poe-spin { to { transform: rotate(360deg); } }
+  @keyframes poe-spin-rev { to { transform: rotate(-360deg); } }
 
   .title.s-8yXO12Wbi8z8 {
     margin-bottom: 25px;

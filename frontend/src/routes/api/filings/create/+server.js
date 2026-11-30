@@ -1,5 +1,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
+import { sendMail } from '$lib/server/mail';
+import { env } from '$env/dynamic/private';
 import fs from 'fs';
 import path from 'path';
 
@@ -61,6 +63,22 @@ export const POST = async ({ request, locals }) => {
           pdf.key, pdf.filename,
         ]
       );
+      // Notify the Proxy Preview team when the filer opts in (fire-and-forget so
+      // the submission isn't blocked/delayed by email). Recipient is configurable
+      // via PROXY_PREVIEW_NOTIFY_TO, defaulting to knoce@asyousow.org.
+      if (proxy_preview_interest) {
+        const notifyTo = env.PROXY_PREVIEW_NOTIFY_TO || 'knoce@asyousow.org';
+        sendMail({
+          to: notifyTo,
+          subject: `Proxy Preview interest — ${company_name}`,
+          text:
+            `A filer indicated interest in Proxy Preview on a newly submitted shareholder proposal.\n\n` +
+            `Company: ${company_name} (CIK ${registrant_cik})\n` +
+            `Topic: ${proposal_topic}\n` +
+            `Filer: ${user.org_name || '-'} · ${user.email || '-'}\n`,
+        }).catch((e) => console.error('[mail] Proxy Preview notify failed:', e));
+      }
+
       return json({ success: true, filing_type: 'proposal' });
     }
 

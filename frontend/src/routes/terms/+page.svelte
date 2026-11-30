@@ -12,7 +12,7 @@
     <h2>1. Acceptance of Terms</h2>
     <p>
       By accessing or using the Proxy Open Exchange ("POE," "the Platform"), you agree to be bound by these Terms of Use.
-      POE is operated by As You Sow ("Operator"), a 501(c)(3) nonprofit organization.
+      POE is operated by <em>As You Sow</em> ("Operator"), a 501(c)(3) nonprofit organization.
     </p>
   </section>
 
@@ -86,7 +86,7 @@
   <section>
     <h2>9. Intellectual Property</h2>
     <p>
-      User filings are published under CC BY 4.0. The platform design, branding, and code belong to As You Sow.
+      User filings are published under CC BY 4.0. The platform design, branding, and code belong to <em>As You Sow</em>.
     </p>
   </section>
 

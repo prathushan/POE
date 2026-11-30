@@ -42,7 +42,7 @@ export const POST = async ({ request, locals }) => {
       const proxy_preview_interest = form.get('proxy_preview_interest') === 'true';
       const primary = form.get('primary_file');
 
-      if (!company_name || !registrant_cik || !proposal_topic || !meeting_date || !primary || primary.size === 0) {
+      if (!company_name || !registrant_cik || !proposal_topic || !primary || primary.size === 0) {
         return json({ message: 'Missing required proposal fields or supporting PDF' }, { status: 400 });
       }
       const pdf = await saveFile(primary);

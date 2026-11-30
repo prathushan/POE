@@ -46,7 +46,7 @@ export const POST = async ({ request, locals }) => {
     const meeting_date = form.get('meeting_date') || null;
     const meeting_date_known = form.get('meeting_date_known') === 'true';
     const proxy_status = form.get('proxy_status') || null;
-    if (!company_name || !registrant_cik || !proposal_topic || !meeting_date) {
+    if (!company_name || !registrant_cik || !proposal_topic) {
       return json({ message: 'Missing required proposal fields' }, { status: 400 });
     }
 

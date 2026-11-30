@@ -318,7 +318,7 @@
     fd.append("mode", mode);
 
     if (mode === "new") {
-      if (!company_name || !registrant_cik || !proposal_topic || !meeting_date || !primary_file) {
+      if (!company_name || !registrant_cik || !proposal_topic || !primary_file) {
         alert("Please fill all required (*) fields and upload the supporting PDF."); return;
       }
       { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
@@ -349,9 +349,6 @@
         if (!u) { alert("Please enter a valid DEF 14A link (a web address), not plain text."); return; }
         def14a_link = u;
       }
-      if (exemptAgmInput && !exempt_agm_date) {
-        alert("Please enter a valid Annual Meeting Date (mm/dd/yyyy) or pick it from the calendar."); return;
-      }
       fd.append("proposal_id", parent_proposal_id);
       fd.append("def14a_link", def14a_link);
       fd.append("item_number", item_number);
@@ -360,7 +357,7 @@
       fd.append("primary_file", primary_file);
     } else if (mode === "edit") {
       // Round-2 §7/§8: edit one of my own submitted proposals (PDF optional).
-      if (!edit_id || !company_name || !registrant_cik || !proposal_topic || !meeting_date) {
+      if (!edit_id || !company_name || !registrant_cik || !proposal_topic) {
         alert("Please select a proposal and fill all required (*) fields."); return;
       }
       { const d = registrant_cik.replace(/\D/g, ""); if (!d) { alert("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }

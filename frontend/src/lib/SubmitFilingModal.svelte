@@ -183,6 +183,7 @@
   // round-2 §5: filer flags interest in Proxy Preview 2027 (admin can see/sort)
   let proxyPreviewInterest = $state(false);
   let submitting = $state(false);
+  let finishing = $state(false); // attach success: keep the button in a "saving" state until the page reloads
 
   const TOPICS = [
     "Energy & Climate","Human / Community Rights","Data Privacy","Circular Economy",
@@ -419,6 +420,7 @@
           // (copy doc §6 [139-140]). Attachments publish immediately, so this is
           // NOT the pending-review popup. Keep the modal open to show the banner,
           // then reload so the fresh attachment state is reflected everywhere.
+          finishing = true; // keep the Submit button in a "saving" state until the reload
           const company = selectedProposal?.company_name || company_name || "the proposal";
           const label = mode === "no_action" ? "No-action notice" : "Exempt solicitation";
           attachNotice = `${label} attached to ${company}. Live immediately — no admin approval required.`;
@@ -431,7 +433,7 @@
     } catch (e) {
       alert("Something went wrong.");
     } finally {
-      submitting = false;
+      if (!finishing) submitting = false;
     }
   }
 </script>
@@ -846,8 +848,8 @@
         {#if mode}
           <div class="form-actions">
             <button class="btn-cancel" onclick={close}>Cancel</button>
-            <button class="btn-primary" onclick={submitFiling} disabled={submitting || (mode === "edit" && !edit_id)}>
-              {submitting ? (mode === "edit" ? "Saving…" : "Submitting…") : (mode === "edit" ? "Save Changes" : "Submit Filing")}
+            <button class="btn-primary" onclick={submitFiling} disabled={submitting || finishing || (mode === "edit" && !edit_id)}>
+              {#if submitting || finishing}<span class="btn-spinner" aria-hidden="true"></span>{mode === "edit" ? "Saving…" : (mode === "no_action" || mode === "exempt" ? "Adding…" : "Submitting…")}{:else}{mode === "edit" ? "Save Changes" : "Submit Filing"}{/if}
             </button>
           </div>
         {/if}
@@ -958,6 +960,13 @@
      (.ms-backdrop z-index:40) so Submit fires on the FIRST click, not the second.
      Below the dropdown menus (z-index:50) so an open menu still renders over it. */
   .submit-modal .form-actions { border-top: none; padding-top: 0; position: relative; z-index: 45; }
+  /* inline saving spinner on the Submit button */
+  .btn-spinner {
+    display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px;
+    border: 2px solid rgba(255, 255, 255, 0.45); border-top-color: #fff; border-radius: 50%;
+    animation: btn-spin 0.6s linear infinite;
+  }
+  @keyframes btn-spin { to { transform: rotate(360deg); } }
 
   .form-section-title .auto {
     text-transform: none; letter-spacing: 0; color: var(--g4); font-weight: 400;

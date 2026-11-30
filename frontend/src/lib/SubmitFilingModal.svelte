@@ -299,6 +299,16 @@
   // Inline (no-popup) confirmation shown after attaching a document.
   let attachNotice = $state("");
 
+  // Validate/normalize a link: "" for empty, null for invalid (plain text), or a
+  // proper https URL. Prepends https:// if the scheme is missing; requires a real host.
+  function normalizeUrl(raw) {
+    const s = (raw || "").trim();
+    if (!s) return "";
+    const withScheme = /^https?:\/\//i.test(s) ? s : "https://" + s;
+    try { const u = new URL(withScheme); return u.hostname.includes(".") ? u.href : null; }
+    catch { return null; }
+  }
+
   async function submitFiling() {
     if (!user) { alert("Please sign in first."); return; }
     if (!certify) { alert("Please tick the certification box."); return; }
@@ -333,6 +343,14 @@
       if (!parent_proposal_id || !voluntary_5m || !primary_file) {
         alert("Please select a proposal, tick the $5M box, and upload the PDF."); return;
       }
+      if (def14a_link) {
+        const u = normalizeUrl(def14a_link);
+        if (!u) { alert("Please enter a valid DEF 14A link (a web address), not plain text."); return; }
+        def14a_link = u;
+      }
+      if (exemptAgmInput && !exempt_agm_date) {
+        alert("Please enter a valid Annual Meeting Date (mm/dd/yyyy) or pick it from the calendar."); return;
+      }
       fd.append("proposal_id", parent_proposal_id);
       fd.append("def14a_link", def14a_link);
       fd.append("item_number", item_number);
@@ -358,7 +376,7 @@
       if (!def14a_link || !std_company || !std_topic || !primary_file) {
         alert("Please fill all required (*) fields and upload the proxy memo PDF."); return;
       }
-      fd.append("def14a_link", def14a_link.startsWith("http") ? def14a_link : "https://" + def14a_link);
+      { const u = normalizeUrl(def14a_link); if (!u) { alert("Please enter a valid DEF 14A link (a web address), not plain text."); return; } fd.append("def14a_link", u); }
       fd.append("company_name", std_company);
       fd.append("subject", std_topic);
       fd.append("item_number", item_number);
@@ -694,7 +712,7 @@
               <div class="form-grid">
                 <div class="form-row">
                   <label>DEF 14A Link</label>
-                  <input bind:value={def14a_link} placeholder="https://www.sec.gov/..." />
+                  <input type="url" bind:value={def14a_link} placeholder="https://www.sec.gov/..." />
                 </div>
                 <div class="form-row">
                   <label>Item Number <span class="optional">(optional)</span></label>
@@ -741,7 +759,7 @@
             <div class="form-section-body">
               <div class="form-row">
                 <label>Company Proxy Statement Link (DEF 14A) <span class="req">*</span></label>
-                <input bind:value={def14a_link} placeholder="SEC filing link" />
+                <input type="url" bind:value={def14a_link} placeholder="SEC filing link" />
               </div>
               <div class="form-row">
                 <label>Company Name <span class="req">*</span></label>
@@ -864,8 +882,8 @@
 
 {#snippet dateField(displayValue, isoValue, setFromText, setFromNative)}
   <div class="date-field">
-    <input type="text" inputmode="numeric" placeholder="mm/dd/yyyy" maxlength="10"
-           value={displayValue} oninput={(e) => setFromText(e.target.value)} />
+    <input type="text" inputmode="numeric" placeholder="mm/dd/yyyy" maxlength="10" readonly
+           value={displayValue} oninput={(e) => setFromText(e.target.value)} onclick={openDatePicker} style="cursor:pointer" />
     <input type="date" class="date-native" tabindex="-1" aria-hidden="true"
            value={isoValue} onchange={(e) => setFromNative(e.target.value)} />
     <button type="button" class="date-btn" onclick={openDatePicker} aria-label="Open calendar">

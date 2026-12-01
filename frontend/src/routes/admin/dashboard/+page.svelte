@@ -126,6 +126,7 @@
   // ── point 1: admin attach-to-any-proposal ──
   let attaching = $state(null); // null | 'no_action' | 'exempt'
   let attachBusy = $state(false);
+  let attachMsg = $state(null); // { text, ok } — inline notice instead of a native alert() popup
   let naBases = $state([]);
   let naNotice = $state("");
   let naLetterFile = $state(null);
@@ -216,23 +217,25 @@
 
   function startAttach(kind) {
     attaching = kind;
+    attachMsg = null;
     naBases = []; naNotice = ""; naLetterFile = null; naResponseFile = null;
     esLink = ""; esItem = ""; esVol = false; esFile = null;
   }
 
   async function submitAttach(proposalId) {
+    attachMsg = null;
     const fd = new FormData();
     fd.append("proposal_id", proposalId);
     fd.append("mode", attaching);
 
     if (attaching === "no_action") {
-      if (naBases.length === 0) return alert("Select at least one exclusion basis.");
+      if (naBases.length === 0) { attachMsg = { text: "Select at least one exclusion basis.", ok: false }; return; }
       fd.append("exclusion_basis", JSON.stringify(naBases));
       if (naNotice) fd.append("notice_date", naNotice);
       if (naLetterFile) fd.append("company_letter_file", naLetterFile);
       if (naResponseFile) fd.append("response_file", naResponseFile);
     } else {
-      if (!esFile) return alert("Exempt solicitation PDF is required.");
+      if (!esFile) { attachMsg = { text: "Exempt solicitation PDF is required.", ok: false }; return; }
       fd.append("def14a_link", esLink);
       fd.append("item_number", esItem);
       fd.append("voluntary_5m", esVol ? "true" : "false");
@@ -244,14 +247,20 @@
     const data = await res.json();
     attachBusy = false;
     if (!res.ok) {
-      alert(data.message || "Attach failed");
+      attachMsg = { text: data.message || "Attach failed", ok: false };
       return;
     }
     attaching = null;
     const fresh = await fetch("/api/admin/filings");
     filings = await fresh.json();
+    // keep the open detail modal in sync so the new attachment shows immediately
+    if (selectedFiling) {
+      const refreshed = filings.find((f) => f.id === selectedFiling.id);
+      if (refreshed) selectedFiling = refreshed;
+    }
     updateUI();
-    alert("Attached — live immediately, no approval needed.");
+    attachMsg = { text: "Attached — live immediately, no approval needed.", ok: true };
+    setTimeout(() => { if (attachMsg?.ok) attachMsg = null; }, 5000);
   }
 
   function closeModal() {
@@ -259,6 +268,8 @@
     selectedFiling = null;
     adminNote = "";
     editMode = false;
+    attaching = null;
+    attachMsg = null;
   }
   async function deleteFiling(id) {
     const confirmDelete = confirm("Are you sure?");
@@ -329,6 +340,7 @@
 
   async function removeAttachment(childId, kind) {
     const label = kind === "no_action" ? "no-action/exclusion" : "exempt solicitation";
+    attachMsg = null;
     if (!confirm(`Remove this ${label} document? The proposal itself will not be deleted.`))
       return;
 
@@ -340,14 +352,21 @@
     const data = await res.json();
 
     if (!res.ok) {
-      alert(data.message || "Remove failed");
+      attachMsg = { text: data.message || "Remove failed", ok: false };
       return;
     }
 
     // re-pull so flags, lifecycle and tabs reflect the removal truthfully
     const fresh = await fetch("/api/admin/filings");
     filings = await fresh.json();
+    // keep the open detail modal in sync so the removal shows immediately
+    if (selectedFiling) {
+      const refreshed = filings.find((f) => f.id === selectedFiling.id);
+      if (refreshed) selectedFiling = refreshed;
+    }
     updateUI();
+    attachMsg = { text: `The ${label} document was removed. The proposal itself is unchanged.`, ok: true };
+    setTimeout(() => { if (attachMsg?.ok) attachMsg = null; }, 5000);
   }
 
   async function saveEdit() {
@@ -578,6 +597,12 @@
 
         <!-- BODY -->
         <div class="modal-body">
+          {#if attachMsg}
+            <div class="attach-msg {attachMsg.ok ? 'ok' : 'err'}" role="status">
+              <span class="am-icon">{attachMsg.ok ? "✓" : "!"}</span>
+              <span>{attachMsg.text}</span>
+            </div>
+          {/if}
           <!-- <div class="status-tag">{selectedFiling.status}</div> -->
           <div class="status-row">
             <!-- <div class="tag">
@@ -1432,8 +1457,8 @@
   /* matches the public proposal popup (.pd-grid) */
   .grid {
     display: grid;
-    grid-template-columns: 130px 1fr;
-    gap: 11px 16px;
+    grid-template-columns: auto 1fr;
+    gap: 11px 18px;
     font-size: 13.5px;
     align-items: start;
   }
@@ -1521,7 +1546,7 @@
   .two-col {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 24px 52px;
+    gap: 24px 48px;
     margin-top: 16px;
   }
 
@@ -1609,6 +1634,20 @@
   .attach-cancel {
     background: #fff; border: 1px solid #ccc; color: #555; padding: 8px 16px; border-radius: 6px; cursor: pointer;
   }
+
+  /* Inline attach notice — replaces the native alert() popup */
+  .attach-msg {
+    display: flex; align-items: center; gap: 10px;
+    border-radius: 6px; padding: 11px 15px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.4;
+  }
+  .attach-msg.ok { background: #e9f7ef; border: 1px solid #b7e0c4; color: #1e7a45; }
+  .attach-msg.err { background: #fdecea; border: 1px solid #f5bcb6; color: #b3261e; }
+  .attach-msg .am-icon {
+    flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+  }
+  .attach-msg.ok .am-icon { background: #2f855a; }
+  .attach-msg.err .am-icon { background: #b3261e; }
 
   /* VOTE RESULTS panel — brand-kit styling */
   .vote-section {

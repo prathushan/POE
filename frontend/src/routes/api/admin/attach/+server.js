@@ -3,9 +3,16 @@ import pool from '$lib/server/db';
 import fs from 'fs';
 import path from 'path';
 
-const UPLOAD_DIR = 'static/uploads';
+// MUST match the filer create endpoint: on staging/prod set UPLOAD_DIR to a
+// persistent path OUTSIDE the repo (e.g. /home/ubuntu/poe-uploads-prod) that nginx
+// serves at /uploads/. Hardcoding 'static/uploads' made admin-attached PDFs 404 on
+// production (nginx serves /uploads/ from the external dir, not the repo) and get
+// wiped on every `git reset --hard` deploy. Defaults to static/uploads for dev.
+const UPLOAD_DIR = process.env.UPLOAD_DIR || 'static/uploads';
 
-// Save an uploaded File to static/uploads and return { key, filename }.
+// Save an uploaded File and return { key, filename }. The key is always the stable
+// URL path (uploads/<filename>), independent of the physical directory, so it is
+// served by src/routes/uploads/[...file] regardless of UPLOAD_DIR.
 async function saveFile(file) {
   if (!file || typeof file === 'string' || file.size === 0) return { key: null, filename: null };
   if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -13,7 +20,7 @@ async function saveFile(file) {
   const filepath = path.join(UPLOAD_DIR, filename);
   const buf = await file.arrayBuffer();
   fs.writeFileSync(filepath, Buffer.from(buf));
-  return { key: filepath.replace('static/', ''), filename };
+  return { key: 'uploads/' + filename, filename };
 }
 
 // Admin-only: attach a no-action or exempt solicitation to ANY proposal (not

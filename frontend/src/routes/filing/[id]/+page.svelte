@@ -402,12 +402,13 @@
   .lifecycle .step-label { font-size: 9.5px; letter-spacing: 0.02em; color: #6b7585; font-weight: 600; line-height: 1.2; }
   .lifecycle .step-sub { font-size: 10px; color: #9aa3af; margin-top: 2px; }
 
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; margin-top: 12px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px; margin-top: 12px; }
   h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.04em; color: #13294b; border-bottom: 1px solid #e7e4dc; padding-bottom: 5px; }
-  .grid { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; font-size: 13px; align-items: start; }
+  .grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13px; align-items: start; }
   .grid > div:nth-child(odd) { color: #7a8699; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; padding-top: 2px; }
   .grid > div:nth-child(even) { color: #1f2937; word-break: break-word; overflow-wrap: anywhere; }
   .grid a, .value a { color: #27418a; }
+  .grid a { font-size: 11.5px; }
   .muted { color: #9aa3af; font-size: 12px; }
   .topic-chip { display: inline-block; background: #eef2fb; color: #27418a; font-size: 12px; padding: 2px 9px; border-radius: 4px; }
 

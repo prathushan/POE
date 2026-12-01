@@ -405,12 +405,12 @@
   .pd-l { font-size: 9.5px; letter-spacing: 0.02em; color: #6b7585; font-weight: 600; line-height: 1.2; }
   .pd-s { font-size: 10px; color: #9aa3af; margin-top: 2px; }
 
-  .pd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 52px; margin-top: 16px; }
+  .pd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 16px; }
   h4 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.05em; color: #1a3a5c; border-bottom: 1px solid #e7e4dc; padding-bottom: 7px; }
-  .pd-grid { display: grid; grid-template-columns: 130px 1fr; gap: 11px 16px; font-size: 13.5px; align-items: start; }
+  .pd-grid { display: grid; grid-template-columns: auto 1fr; gap: 11px 18px; font-size: 13.5px; align-items: start; }
   .pd-grid > div:nth-child(odd) { color: #7a8699; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 2px; }
   .pd-grid > div:nth-child(even) { color: #1f2937; word-break: break-word; overflow-wrap: anywhere; }
-  .pd-grid a { color: #27418a; }
+  .pd-grid a { color: #27418a; font-size: 12.5px; }
   .pd-muted { color: #9aa3af; font-size: 12px; }
   .pd-chip { display: inline-block; background: #eef2fb; color: #27418a; font-size: 12px; padding: 2px 9px; border-radius: 4px; }
 

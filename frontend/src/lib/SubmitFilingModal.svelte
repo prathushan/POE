@@ -80,18 +80,17 @@
   let companies = $state([]);
   let companiesLoaded = false;
   let showCompanyDd = $state(false);
-  let companyResults = $derived(
-    company_name.trim().length >= 1
-      ? companies
-          // Only show POE companies that actually carry a CIK. The CIK-less rows come
-          // from legacy exempt solicitations (target name only; the stored CIK is the
-          // FILER's, so companies.js returns null) — they add no CIK and only confuse.
-          // Every such company is covered by the SEC EDGAR fallback below, which always
-          // supplies the real registrant CIK.
-          .filter((c) => c.company_cik && !/^0+$/.test(c.company_cik.trim()) && nameStarts(c.company_name, company_name))
-          .slice(0, 8)
-      : []
-  );
+  let companyResults = $derived.by(() => {
+    const q = company_name.trim();
+    // On focus (empty field) show ALL companies already on POE, alphabetical A→Z (the
+    // endpoint returns them sorted). The dropdown scrolls to fit the full list.
+    if (q.length === 0) return companies;
+    return companies
+      .filter((c) => nameStarts(c.company_name, q))
+      // hide a CIK-less POE row that SEC EDGAR covers, so the EDGAR row (which carries
+      // the real CIK) is shown instead of a blank duplicate.
+      .filter((c) => c.company_cik || !edgarResults.some((e) => nameMatch(e.company_name, c.company_name)));
+  });
   async function loadCompanies() {
     if (companiesLoaded) return;
     companiesLoaded = true;
@@ -593,9 +592,11 @@
               <div class="form-row">
                 <label>Your Submitted Proposals <span class="req">*</span></label>
                 <div class="proposal-selector">
-                  <input bind:value={proposalSearch} onfocus={() => (proposalDdOpen = true)}
+                  <input bind:value={proposalSearch} autocomplete="off"
+                         placeholder="Type to search your proposals..."
+                         onfocus={() => { proposalDdOpen = true; if (edit_id) proposalSearch = ""; }}
                          oninput={() => { edit_id = ""; proposalDdOpen = true; }}
-                         placeholder="Type to search your proposals..." autocomplete="off" />
+                         onblur={() => setTimeout(() => { proposalDdOpen = false; if (edit_id) { const p = myProposals.find((x) => x.id === edit_id); if (p && !proposalSearch.trim()) proposalSearch = `${p.company_name} — ${p.proposal_topic ?? ""}`; } }, 180)} />
                   {#if proposalDdOpen}
                     <div class="ms-backdrop" onclick={() => (proposalDdOpen = false)} role="presentation"></div>
                     {#if myProposals.length === 0}
@@ -642,7 +643,7 @@
                     />
                     {#if showCompanyDd && (companyResults.length || edgarResults.length)}
                       <div class="proposal-dropdown">
-                        {#each companyResults as c (c.company_name + "|" + c.company_cik)}
+                        {#each companyResults as c (c.company_name + "|" + (c.company_cik || ""))}
                           <button
                             type="button"
                             class="prop-item"
@@ -650,23 +651,20 @@
                             onclick={() => pickCompany(c)}
                           >
                             <strong>{c.company_name}</strong>
-                            <small>{#if c.company_cik}CIK {c.company_cik}{:else}On POE · add CIK{/if}{#if c.meeting_date} · last mtg {fmtDate(c.meeting_date)}{/if}</small>
+                            <small>CIK {c.company_cik || "—"} · {c.filer_count ?? 1} filer{(c.filer_count ?? 1) === 1 ? "" : "s"} on POE{#if c.meeting_date} · AGM {fmtDate(c.meeting_date)}{/if}</small>
                           </button>
                         {/each}
-                        {#if edgarResults.length}
-                          <div class="prop-divider">From SEC EDGAR — not yet on POE</div>
-                          {#each edgarResults as c (c.company_cik)}
-                            <button
-                              type="button"
-                              class="prop-item"
-                              onmousedown={(e) => { e.preventDefault(); pickEdgar(c); }}
-                              onclick={() => pickEdgar(c)}
-                            >
-                              <strong>{c.company_name}</strong>
-                              <small>CIK {c.company_cik}{#if c.ticker} · {c.ticker}{/if} · EDGAR</small>
-                            </button>
-                          {/each}
-                        {/if}
+                        {#each edgarResults as c (c.company_cik)}
+                          <button
+                            type="button"
+                            class="prop-item"
+                            onmousedown={(e) => { e.preventDefault(); pickEdgar(c); }}
+                            onclick={() => pickEdgar(c)}
+                          >
+                            <strong>{c.company_name}</strong>
+                            <small>CIK {c.company_cik}{#if c.ticker} · {c.ticker}{/if} · not yet on POE</small>
+                          </button>
+                        {/each}
                       </div>
                     {/if}
                   </div>
@@ -998,9 +996,11 @@
       <div class="form-row">
         <label>Select Your Proposal <span class="req">*</span></label>
         <div class="proposal-selector">
-          <input bind:value={proposalSearch} onfocus={() => (proposalDdOpen = true)}
+          <input bind:value={proposalSearch} autocomplete="off"
+                 placeholder="Type to search your proposals..."
+                 onfocus={() => { proposalDdOpen = true; if (parent_proposal_id) proposalSearch = ""; }}
                  oninput={() => { parent_proposal_id = ""; proposalDdOpen = true; }}
-                 placeholder="Type to search your proposals..." autocomplete="off" />
+                 onblur={() => setTimeout(() => { proposalDdOpen = false; if (parent_proposal_id && selectedProposal && !proposalSearch.trim()) proposalSearch = `${selectedProposal.company_name} — ${selectedProposal.proposal_topic ?? ""}`; }, 180)} />
           {#if proposalDdOpen}
             <div class="ms-backdrop" onclick={() => (proposalDdOpen = false)} role="presentation"></div>
             {#if myProposals.length === 0}

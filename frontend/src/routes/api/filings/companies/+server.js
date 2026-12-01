@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
+import { resolveCik } from '$lib/server/edgar';
 
 // Distinct companies already on POE (any filer) with their CIK and most recent
 // known meeting date — used by the New Proposal "Company Name" typeahead.
@@ -46,7 +47,22 @@ export const GET = async ({ setHeaders }) => {
       FROM picked p JOIN counts c ON c.k = p.k
       ORDER BY p.company_name ASC
     `);
-    return json(result.rows);
+    const rows = result.rows;
+    // Fill in CIKs for companies that have none stored (legacy exempt-solicitation
+    // targets never stored the target CIK). Resolved from SEC EDGAR at read-time so
+    // the list shows real CIKs on every environment without a data migration. Only
+    // unambiguous matches are filled; genuinely non-public names stay null ("CIK —").
+    try {
+      await Promise.all(rows.map(async (r) => {
+        if (!r.company_cik || /^0+$/.test(String(r.company_cik).trim())) {
+          const cik = await resolveCik(r.company_name);
+          if (cik) r.company_cik = cik;
+        }
+      }));
+    } catch (e) {
+      console.log('COMPANIES CIK ENRICH SKIPPED:', e?.message || e);
+    }
+    return json(rows);
   } catch (err) {
     console.log('COMPANIES ERROR:', err);
     return json({ message: 'Server error' }, { status: 500 });

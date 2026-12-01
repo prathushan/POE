@@ -164,7 +164,7 @@ header{background:var(--blue);border-bottom:4px solid var(--gold);}
 
 /* PROPOSAL / COMPANY SELECTOR (typeahead) — prototype */
 .proposal-selector{position:relative;}
-.proposal-selector input{width:100%;padding:10px 14px;border:1.5px solid var(--g2);border-radius:4px;font-size:14px;font-family:var(--sans);outline:none;background:#fff;}
+.proposal-selector input{position:relative;z-index:45;width:100%;padding:10px 14px;border:1.5px solid var(--g2);border-radius:4px;font-size:14px;font-family:var(--sans);outline:none;background:#fff;}
 .proposal-selector input:focus{border-color:var(--blue-light);}
 .proposal-dropdown{position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid var(--blue-light);border-top:none;border-radius:0 0 4px 4px;max-height:220px;overflow-y:auto;z-index:20;box-shadow:var(--shadow-lg);}
 .proposal-dropdown .prop-item{padding:10px 14px;cursor:pointer;font-size:13px;border:0;border-bottom:1px solid #f1efe9;background:none;width:100%;text-align:left;font-family:var(--sans);}

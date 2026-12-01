@@ -251,14 +251,26 @@
     standalone: "Submit a Standalone Exempt Solicitation",
   };
 
-  let filteredProposals = $derived(
-    proposalSearch.trim()
-      ? myProposals.filter((p) =>
-          `${p.company_name} ${p.proposal_topic ?? ""}`
-            .toLowerCase()
-            .includes(proposalSearch.toLowerCase()))
-      : myProposals
-  );
+  // Label shown in the box for the currently-selected proposal (attach uses
+  // parent_proposal_id, edit uses edit_id). Must match the string pickProposal/
+  // pickForEdit put in proposalSearch.
+  let selectedLabel = $derived.by(() => {
+    const id = edit_id || parent_proposal_id;
+    if (!id) return "";
+    const p = myProposals.find((x) => x.id === id) ||
+      (lockedProposal && lockedProposal.id === id ? lockedProposal : null);
+    return p ? `${p.company_name} — ${p.proposal_topic ?? ""}` : "";
+  });
+
+  let filteredProposals = $derived.by(() => {
+    const q = proposalSearch.trim();
+    // When the box still shows the current selection (not a freshly typed query),
+    // show ALL proposals so the user can switch — keep the selection in the box,
+    // don't filter down to just the selected one (matches the prototype).
+    if (!q || q === selectedLabel.trim()) return myProposals;
+    return myProposals.filter((p) =>
+      `${p.company_name} ${p.proposal_topic ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+  });
 
   // the currently-selected parent proposal (for inherited, read-only fields)
   let selectedProposal = $derived(
@@ -594,9 +606,9 @@
                 <div class="proposal-selector">
                   <input bind:value={proposalSearch} autocomplete="off"
                          placeholder="Type to search your proposals..."
-                         onfocus={() => { proposalDdOpen = true; if (edit_id) proposalSearch = ""; }}
+                         onfocus={() => (proposalDdOpen = true)}
                          oninput={() => { edit_id = ""; proposalDdOpen = true; }}
-                         onblur={() => setTimeout(() => { proposalDdOpen = false; if (edit_id) { const p = myProposals.find((x) => x.id === edit_id); if (p && !proposalSearch.trim()) proposalSearch = `${p.company_name} — ${p.proposal_topic ?? ""}`; } }, 180)} />
+                         onblur={() => setTimeout(() => (proposalDdOpen = false), 180)} />
                   {#if proposalDdOpen}
                     <div class="ms-backdrop" onclick={() => (proposalDdOpen = false)} role="presentation"></div>
                     {#if myProposals.length === 0}
@@ -998,9 +1010,9 @@
         <div class="proposal-selector">
           <input bind:value={proposalSearch} autocomplete="off"
                  placeholder="Type to search your proposals..."
-                 onfocus={() => { proposalDdOpen = true; if (parent_proposal_id) proposalSearch = ""; }}
+                 onfocus={() => (proposalDdOpen = true)}
                  oninput={() => { parent_proposal_id = ""; proposalDdOpen = true; }}
-                 onblur={() => setTimeout(() => { proposalDdOpen = false; if (parent_proposal_id && selectedProposal && !proposalSearch.trim()) proposalSearch = `${selectedProposal.company_name} — ${selectedProposal.proposal_topic ?? ""}`; }, 180)} />
+                 onblur={() => setTimeout(() => (proposalDdOpen = false), 180)} />
           {#if proposalDdOpen}
             <div class="ms-backdrop" onclick={() => (proposalDdOpen = false)} role="presentation"></div>
             {#if myProposals.length === 0}

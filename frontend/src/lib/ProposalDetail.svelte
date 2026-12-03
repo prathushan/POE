@@ -3,7 +3,10 @@
   import { cleanFileName } from "$lib/formatDate.js";
   import SubmitFilingModal from "$lib/SubmitFilingModal.svelte";
 
-  let { open = $bindable(false), record = null, exempt = null, noAction = null, user = null } = $props();
+  // `owned` lets a caller that already knows this is the viewer's proposal (e.g. the
+  // Account → My Proposals list, server-filtered to the user) force the owner panel on,
+  // even for rows whose filer_user_id was never linked (imported / org-name matched).
+  let { open = $bindable(false), record = null, exempt = null, noAction = null, user = null, owned = false } = $props();
 
   let materialTab = $state("proposal");
 
@@ -17,7 +20,7 @@
   const isLegacy = (r) => r && r.filing_type === "exempt_solicitation" && !r.proposal_id;
 
   // ── owner controls ("Your proposal" panel, like /filing/[id]) ──
-  const isOwner = $derived(!!(user && record && user.id === record.filer_user_id));
+  const isOwner = $derived(owned || !!(user && record && user.id === record.filer_user_id));
   let attachOpen = $state(false);
   let attachMode = $state("");
   let proxyStatus = $state("");
@@ -239,6 +242,7 @@
             <button class:active={materialTab === "proposal"} onclick={() => (materialTab = "proposal")}>PROPOSAL ✓</button>
             <button class:active={materialTab === "exempt"} onclick={() => (materialTab = "exempt")}>EXEMPT SOLICITATION {exempt ? "✓" : "—"}</button>
             <button class:active={materialTab === "no_action"} onclick={() => (materialTab = "no_action")}>NO-ACTION {noAction ? "✓" : "—"}</button>
+            <button class:active={materialTab === "proxy_preview"} onclick={() => (materialTab = "proxy_preview")}>PROXY PREVIEW {record?.proxy_preview_url ? "✓" : "—"}</button>
           </div>
           <div class="pd-mat">
             {#if materialTab === "proposal"}
@@ -253,7 +257,7 @@
                 </div>
                 {#if exempt.pdf_s3_key}<a class="pd-pdf" href={`/${exempt.pdf_s3_key}`} target="_blank" rel="noreferrer">📄 {cleanFileName(exempt.pdf_filename)}</a>{/if}
               {:else}<p class="pd-muted">No exempt solicitation on record</p>{/if}
-            {:else}
+            {:else if materialTab === "no_action"}
               {#if noAction}
                 <div class="pd-grid">
                   <div>Exclusion Basis</div>
@@ -267,6 +271,10 @@
                 {#if noAction.company_letter_pdf_s3_key}<a class="pd-pdf" href={`/${noAction.company_letter_pdf_s3_key}`} target="_blank" rel="noreferrer">📄 Company letter — {cleanFileName(noAction.company_letter_pdf_filename)}</a>{/if}
                 {#if noAction.response_pdf_s3_key}<a class="pd-pdf" href={`/${noAction.response_pdf_s3_key}`} target="_blank" rel="noreferrer">📄 Proponent response — {cleanFileName(noAction.response_pdf_filename)}</a>{/if}
               {:else}<p class="pd-muted">No no-action filing on record</p>{/if}
+            {:else if materialTab === "proxy_preview"}
+              {#if record?.proxy_preview_url}
+                <a class="pd-pdf" href={record.proxy_preview_url} target="_blank" rel="noreferrer">↗ View the Proxy Preview article</a>
+              {:else}<p class="pd-muted">No Proxy Preview article on record</p>{/if}
             {/if}
           </div>
         {/if}

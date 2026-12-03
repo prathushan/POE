@@ -74,6 +74,8 @@ export const GET = async () => {
         vote_against,
         vote_abstain,
         proxy_preview_interest,
+        anti_esg,
+        proxy_preview_url,
         status,
         created_at
       FROM filings

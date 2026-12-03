@@ -11,6 +11,14 @@ import path from 'path';
 // cause of broken 📄 links after deploys. Defaults to static/uploads for dev.
 const UPLOAD_DIR = process.env.UPLOAD_DIR || 'static/uploads';
 
+// Escape user-supplied text before placing it into an HTML email.
+const esc = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
 // Save an uploaded File and return { key, filename }. The key is always the
 // stable URL path (uploads/<filename>), independent of the physical directory,
 // so it is served by src/routes/uploads/[...file] regardless of UPLOAD_DIR.
@@ -68,14 +76,59 @@ export const POST = async ({ request, locals }) => {
       // via PROXY_PREVIEW_NOTIFY_TO, defaulting to knoce@asyousow.org.
       if (proxy_preview_interest) {
         const notifyTo = env.PROXY_PREVIEW_NOTIFY_TO || 'knoce@asyousow.org';
+        const org = user.org_name || '—';
+        const contactName = user.contact_name || '—';
+        const filerEmail = user.email || '—';
+        const filerCik = user.cik || '—';
+        const agm = meeting_date || 'Not provided';
+        const resolved = proposal_text || 'Not provided';
+        const submittedAt = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
         sendMail({
           to: notifyTo,
-          subject: `Proxy Preview interest — ${company_name}`,
+          subject: `Proxy Preview interest — ${company_name} (${org})`,
           text:
-            `A filer indicated interest in Proxy Preview on a newly submitted shareholder proposal.\n\n` +
-            `Company: ${company_name} (CIK ${registrant_cik})\n` +
-            `Topic: ${proposal_topic}\n` +
-            `Filer: ${user.org_name || '-'} · ${user.email || '-'}\n`,
+            `A filer checked "interested in Proxy Preview" while submitting a shareholder ` +
+            `proposal on POE. Details below so you can follow up.\n\n` +
+            `FILER (contact for follow-up)\n` +
+            `  Organization: ${org}\n` +
+            `  Contact name: ${contactName}\n` +
+            `  Email:        ${filerEmail}\n` +
+            `  Filer CIK:    ${filerCik}\n\n` +
+            `PROPOSAL\n` +
+            `  Company:      ${company_name} (CIK ${registrant_cik})\n` +
+            `  Topic:        ${proposal_topic}\n` +
+            `  Est. meeting: ${agm}\n` +
+            `  Resolved clause: ${resolved}\n\n` +
+            `Submitted: ${submittedAt}\n`,
+          html: `
+  <div style="background:#f4f1ea;padding:28px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2b2f36">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto">
+      <tr><td style="background:#1a3a5c;padding:22px 28px;border-radius:8px 8px 0 0">
+        <div style="color:#ffffff;font-size:18px;font-weight:700">Proxy Open Exchange</div>
+        <div style="color:#c9a84c;font-size:11px;letter-spacing:.14em;margin-top:5px">PROXY PREVIEW — INTEREST</div>
+      </td></tr>
+      <tr><td style="background:#ffffff;padding:26px 28px;border:1px solid #e6e1d6;border-top:none;border-radius:0 0 8px 8px">
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.55">A filer checked <strong>&ldquo;interested in Proxy Preview&rdquo;</strong> while submitting a shareholder proposal. Their details are below so you can follow up.</p>
+        <div style="font-size:11px;letter-spacing:.12em;color:#9aa0a8;font-weight:700;margin-bottom:8px">FILER — CONTACT FOR FOLLOW-UP</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6;margin-bottom:20px">
+          <tr><td style="color:#6b7280;width:150px;padding:3px 0">Organization</td><td style="padding:3px 0"><strong>${esc(org)}</strong></td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0">Contact name</td><td style="padding:3px 0">${esc(contactName)}</td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0">Email</td><td style="padding:3px 0"><a href="mailto:${esc(filerEmail)}" style="color:#1a3a5c;font-weight:600">${esc(filerEmail)}</a></td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0">Filer CIK</td><td style="padding:3px 0">${esc(filerCik)}</td></tr>
+        </table>
+        <div style="font-size:11px;letter-spacing:.12em;color:#9aa0a8;font-weight:700;margin-bottom:8px">PROPOSAL</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6">
+          <tr><td style="color:#6b7280;width:150px;padding:3px 0;vertical-align:top">Company</td><td style="padding:3px 0">${esc(company_name)} <span style="color:#9aa0a8">(CIK ${esc(registrant_cik)})</span></td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0;vertical-align:top">Topic</td><td style="padding:3px 0">${esc(proposal_topic)}</td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0;vertical-align:top">Est. meeting</td><td style="padding:3px 0">${esc(agm)}</td></tr>
+          <tr><td style="color:#6b7280;padding:3px 0;vertical-align:top">Resolved clause</td><td style="padding:3px 0;white-space:pre-wrap">${esc(resolved)}</td></tr>
+        </table>
+        <p style="margin:22px 0 0;font-size:12px;color:#9aa0a8">Submitted ${esc(submittedAt)}</p>
+      </td></tr>
+      <tr><td style="padding:16px 28px;font-size:12px;color:#9aa0a8;text-align:center;line-height:1.5">Automated notification from Proxy Open Exchange.</td></tr>
+    </table>
+  </div>`,
         }).catch((e) => console.error('[mail] Proxy Preview notify failed:', e));
       }
 
@@ -192,12 +245,21 @@ export const POST = async ({ request, locals }) => {
 // Fetch a proposal only if it belongs to this user (or user is admin).
 async function ownedProposal(id, user) {
   const r = await pool.query(
-    `SELECT id, company_name, company_cik, filer_user_id FROM filings
+    `SELECT id, company_name, company_cik, filer_user_id, filer_name FROM filings
       WHERE id = $1 AND filing_type = 'proposal'`,
     [id]
   );
   const p = r.rows[0];
   if (!p) return null;
-  if (user.is_admin || p.filer_user_id === user.id) return p;
+  if (ownsProposal(p, user)) return p;
   return null;
+}
+
+// Ownership: the linked filer, an admin, OR — for rows never linked to a user id
+// (imported / seeded) — the org whose name matches. Matches /api/filings/my-proposals.
+function ownsProposal(p, user) {
+  if (user.is_admin) return true;
+  if (p.filer_user_id != null) return p.filer_user_id === user.id;
+  const org = (user.org_name || '').trim().toLowerCase();
+  return org !== '' && (p.filer_name || '').trim().toLowerCase() === org;
 }

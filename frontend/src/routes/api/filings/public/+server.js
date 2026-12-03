@@ -73,6 +73,7 @@ export const GET = async ({ setHeaders }) => {
         response_pdf_filename,
         has_no_action,
         has_exempt_solicitation,
+        proxy_preview_url,
         created_at,
         status
       FROM filings

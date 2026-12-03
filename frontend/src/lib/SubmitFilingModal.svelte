@@ -363,11 +363,6 @@
     proposalDdOpen = false; // close the search dropdown after picking
   }
 
-  // Proxy Preview 2027 contribution link. As You Sow will supply the destination
-  // URL before launch (scope appendix Q6). Leave "" until provided — the message
-  // still renders, with the link shown as "coming soon".
-  const PROXY_PREVIEW_URL = "";
-
   let confirmOpen = $state(false);
   // which success message to show in the styled confirmation popup
   let successKind = $state("proposal"); // "proposal" | "no_action" | "exempt" | "standalone" | "edit"
@@ -927,7 +922,7 @@
                   <input value={user?.email ?? ""} readonly />
                 </div>
               </div>
-              <div class="helper account-note">This information is pulled from your POE account registration. To update, visit your <a href="/dashboard">account settings</a>.</div>
+              <div class="helper account-note">This information is pulled from your POE account registration. To update, visit your <a href="/account">account settings</a>.</div>
             </div>
           </div>
         {/if}
@@ -979,9 +974,7 @@
         {:else}
           <p><strong>Your shareholder proposal has been submitted</strong> and is pending admin review.</p>
           <p class="cm-line"><span class="cm-dot">●</span> <strong>Be sure to return to update your resolution</strong> once you know if it has been included in the issuer's proxy statement, excluded, or withdrawn.</p>
-          <p class="cm-line"><span class="cm-dot">●</span> If you have an interest in submitting an article to be included in <strong>Proxy Preview</strong> please review the
-            {#if PROXY_PREVIEW_URL}<a href={PROXY_PREVIEW_URL} target="_blank" rel="noopener noreferrer">contribution instructions</a>.{:else}contribution instructions <span class="cm-soon">(link coming soon)</span>.{/if}
-          </p>
+          <p class="cm-line"><span class="cm-dot">●</span> If you checked the box showing interest in submitting an article to <strong>Proxy Preview</strong> you may receive an email in the near future.</p>
         {/if}
       </div>
       <button class="btn-primary confirm-done" onclick={closeConfirm}>Done</button>
@@ -1160,8 +1153,6 @@
     line-height: 1.55;
     color: var(--g5, #4a4a4a);
   }
-  .confirm-card .confirm-msg .cm-soon { color: var(--g4, #8a8a8a); font-style: italic; }
-
   .attach-notice {
     display: flex; align-items: center; gap: 10px;
     background: var(--green-light); border: 1px solid #b7e0c4; color: var(--green);

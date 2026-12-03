@@ -281,6 +281,7 @@
           <button class:active={materialTab === "proposal"} onclick={() => (materialTab = "proposal")}>PROPOSAL ✓</button>
           <button class:active={materialTab === "exempt"} onclick={() => (materialTab = "exempt")}>EXEMPT SOLICITATION {exempt ? "✓" : "—"}</button>
           <button class:active={materialTab === "no_action"} onclick={() => (materialTab = "no_action")}>NO-ACTION {noAction ? "✓" : "—"}</button>
+          <button class:active={materialTab === "proxy_preview"} onclick={() => (materialTab = "proxy_preview")}>PROXY PREVIEW {record?.proxy_preview_url ? "✓" : "—"}</button>
         </div>
 
         <div class="mat-box">
@@ -298,7 +299,7 @@
               </div>
               {#if exempt.pdf_s3_key}<a class="pdf-link" href={`/${exempt.pdf_s3_key}`} target="_blank" rel="noreferrer">📄 {cleanFileName(exempt.pdf_filename)}</a>{/if}
             {:else}<p class="muted">No exempt solicitation on record</p>{/if}
-          {:else}
+          {:else if materialTab === "no_action"}
             {#if noAction}
               <div class="grid">
                 <div>Exclusion Basis</div>
@@ -312,6 +313,10 @@
               {#if noAction.company_letter_pdf_s3_key}<a class="pdf-link" href={`/${noAction.company_letter_pdf_s3_key}`} target="_blank" rel="noreferrer">📄 Company letter — {cleanFileName(noAction.company_letter_pdf_filename)}</a>{/if}
               {#if noAction.response_pdf_s3_key}<a class="pdf-link" href={`/${noAction.response_pdf_s3_key}`} target="_blank" rel="noreferrer">📄 Proponent response — {cleanFileName(noAction.response_pdf_filename)}</a>{/if}
             {:else}<p class="muted">No no-action filing on record</p>{/if}
+          {:else if materialTab === "proxy_preview"}
+            {#if record?.proxy_preview_url}
+              <a class="pdf-link" href={record.proxy_preview_url} target="_blank" rel="noreferrer">↗ View the Proxy Preview article</a>
+            {:else}<p class="muted">No Proxy Preview article on record</p>{/if}
           {/if}
         </div>
       {/if}

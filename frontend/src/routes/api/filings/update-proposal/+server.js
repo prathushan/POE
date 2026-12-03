@@ -28,14 +28,19 @@ export const POST = async ({ request, locals }) => {
     const id = form.get('id');
     if (!id) return json({ message: 'Missing proposal id' }, { status: 400 });
 
-    // Ownership check — only the filer (or an admin) may edit.
+    // Ownership check — the filer, an admin, or (for rows never linked to a user id)
+    // the org whose name matches. Consistent with /api/filings/my-proposals.
     const r = await pool.query(
-      `SELECT filer_user_id FROM filings WHERE id = $1 AND filing_type = 'proposal'`,
+      `SELECT filer_user_id, filer_name FROM filings WHERE id = $1 AND filing_type = 'proposal'`,
       [id]
     );
     const row = r.rows[0];
     if (!row) return json({ message: 'Proposal not found' }, { status: 404 });
-    if (!user.is_admin && row.filer_user_id !== user.id) {
+    const org = (user.org_name || '').trim().toLowerCase();
+    const owns = user.is_admin
+      || (row.filer_user_id != null ? row.filer_user_id === user.id
+          : org !== '' && (row.filer_name || '').trim().toLowerCase() === org);
+    if (!owns) {
       return json({ message: 'Not your proposal' }, { status: 403 });
     }
 

@@ -69,6 +69,7 @@
     else if (attachFilter === "no_es")
       rows = rows.filter((f) => f.filing_type === "proposal" && !f.has_exempt_solicitation);
     else if (attachFilter === "pp_interest") rows = rows.filter((f) => f.proxy_preview_interest);
+    else if (attachFilter === "anti_esg") rows = rows.filter((f) => f.anti_esg);
 
     // keyword search (company, filer, topic, CIK, proposal text, exclusion basis)
     const term = search.trim().toLowerCase();
@@ -96,6 +97,13 @@
   let showModal = $state(false);
   let selectedFiling = $state(null);
   let adminNote = $state("");
+  let sendingNote = $state(false);
+  let noteMsg = $state(null); // { text, ok } — inline feedback under the ADD note box
+  let antiEsg = $state(false); // admin "Anti-ESG Resolution" flag for the open filing
+  let savingEsg = $state(false);
+  let ppLink = $state(""); // admin "Proxy Preview" article link for the open proposal
+  let savingPpLink = $state(false);
+  let ppLinkMsg = $state(null); // { text, ok }
   let materialTab = $state("proposal");
 
   // ── point 3: attachment filter (applies to the current tab's rows) ──
@@ -145,6 +153,14 @@
 
   function openReview(filing) {
     selectedFiling = filing;
+    adminNote = filing.admin_note || "";
+    noteMsg = null;
+    sendingNote = false;
+    antiEsg = !!filing.anti_esg;
+    savingEsg = false;
+    ppLink = resolveProposal(filing)?.proxy_preview_url || "";
+    ppLinkMsg = null;
+    savingPpLink = false;
     materialTab =
       filing.filing_type === "no_action"
         ? "no_action"
@@ -270,6 +286,13 @@
     editMode = false;
     attaching = null;
     attachMsg = null;
+    noteMsg = null;
+    sendingNote = false;
+    antiEsg = false;
+    savingEsg = false;
+    ppLink = "";
+    ppLinkMsg = null;
+    savingPpLink = false;
   }
   async function deleteFiling(id) {
     const confirmDelete = confirm("Are you sure?");
@@ -328,6 +351,120 @@
 
     updateUI();
     closeModal();
+  }
+
+  // ADD note: save the reviewer note on the filing and email it to the filer.
+  // Does NOT change approval status (Approve/Reject handle that separately).
+  async function addNote(id) {
+    const text = (adminNote || "").trim();
+    if (!text) {
+      noteMsg = { text: "Enter a note first.", ok: false };
+      return;
+    }
+    sendingNote = true;
+    noteMsg = null;
+    try {
+      const res = await fetch("/api/admin/send-note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, note: text }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        noteMsg = { text: data?.message || "Could not save note.", ok: false };
+        return;
+      }
+      // Reflect the saved note locally.
+      filings = filings.map((f) =>
+        f.id === id ? { ...f, admin_note: text } : f,
+      );
+      if (selectedFiling && selectedFiling.id === id) {
+        selectedFiling = { ...selectedFiling, admin_note: text };
+      }
+      noteMsg = data.sent
+        ? { text: `Note emailed to ${data.to}.`, ok: true }
+        : {
+            text:
+              data.reason === "no_recipient"
+                ? "Note saved. No email on file for this filer."
+                : "Note saved. Email not sent (SMTP not configured).",
+            ok: true,
+          };
+    } catch (err) {
+      console.log("ADD NOTE ERROR:", err);
+      noteMsg = { text: "Server error — note not saved.", ok: false };
+    } finally {
+      sendingNote = false;
+    }
+  }
+
+  // Toggle the "Anti-ESG Resolution" flag; saves immediately.
+  async function toggleAntiEsg(id, checked) {
+    antiEsg = checked; // optimistic
+    savingEsg = true;
+    try {
+      const res = await fetch("/api/admin/anti-esg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, anti_esg: checked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        antiEsg = !checked; // revert on failure
+        showAdminToast("Could not update the Anti-ESG flag.");
+        return;
+      }
+      antiEsg = !!data.anti_esg;
+      filings = filings.map((f) =>
+        f.id === id ? { ...f, anti_esg: antiEsg } : f,
+      );
+      if (selectedFiling && selectedFiling.id === id) {
+        selectedFiling = { ...selectedFiling, anti_esg: antiEsg };
+      }
+      updateUI(); // recompute the filtered table so the badge updates without a refresh
+    } catch (err) {
+      console.log("ANTI-ESG ERROR:", err);
+      antiEsg = !checked;
+      showAdminToast("Server error — Anti-ESG flag not saved.");
+    } finally {
+      savingEsg = false;
+    }
+  }
+
+  // Save (or clear) the Proxy Preview article link on a proposal.
+  async function saveProxyPreviewLink(id) {
+    savingPpLink = true;
+    ppLinkMsg = null;
+    try {
+      const res = await fetch("/api/admin/proxy-preview-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, url: ppLink }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        ppLinkMsg = { text: data?.message || "Could not save link.", ok: false };
+        return;
+      }
+      const saved = data.proxy_preview_url || null;
+      ppLink = saved || "";
+      filings = filings.map((f) =>
+        f.id === id ? { ...f, proxy_preview_url: saved } : f,
+      );
+      if (selectedFiling && selectedFiling.id === id) {
+        selectedFiling = { ...selectedFiling, proxy_preview_url: saved };
+      }
+      ppLinkMsg = { text: saved ? "Proxy Preview link saved." : "Link cleared.", ok: true };
+    } catch (err) {
+      console.log("PROXY PREVIEW LINK ERROR:", err);
+      ppLinkMsg = { text: "Server error — link not saved.", ok: false };
+    } finally {
+      savingPpLink = false;
+    }
+  }
+  function clearProxyPreviewLink(id) {
+    ppLink = "";
+    saveProxyPreviewLink(id);
   }
 
   let adminToast = $state("");
@@ -499,6 +636,7 @@
       <option value="has_es">Has Exempt Solicitation</option>
       <option value="no_es">Without Exempt Solicitation</option>
       <option value="pp_interest">Proxy Preview</option>
+      <option value="anti_esg">Anti-ESG</option>
     </select>
     <span class="filter-count">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
   </div>
@@ -527,7 +665,12 @@
             <td>
               <strong>{f.company_name || f.memo_submitter || "-"}</strong><br />
               <span class="sub">CIK: {f.company_cik || "-"}</span>
-              {#if f.proxy_preview_interest}<br /><span class="pp-tag">★ Proxy Preview</span>{/if}
+              {#if f.proxy_preview_interest || f.anti_esg}
+                <div class="badge-icons">
+                  {#if f.proxy_preview_interest}<span class="badge-icon pp-icon" title="Proxy Preview">★</span>{/if}
+                  {#if f.anti_esg}<span class="badge-icon esg-icon" title="Anti-ESG">⚑</span>{/if}
+                </div>
+              {/if}
             </td>
 
             <td>{f.filer_name || f.memo_submitter || "-"}</td>
@@ -718,6 +861,7 @@
                 <button class:active={materialTab === "proposal"} on:click={() => (materialTab = "proposal")}>PROPOSAL ✓</button>
                 <button class:active={materialTab === "exempt"} on:click={() => (materialTab = "exempt")}>EXEMPT SOLICITATION {es ? "✓" : "—"}</button>
                 <button class:active={materialTab === "no_action"} on:click={() => (materialTab = "no_action")}>NO-ACTION {na ? "✓" : "—"}</button>
+                <button class:active={materialTab === "proxy_preview"} on:click={() => (materialTab = "proxy_preview")}>PROXY PREVIEW {pv.proxy_preview_url ? "✓" : "—"}</button>
               </div>
 
               {#if materialTab === "proposal"}
@@ -761,7 +905,7 @@
                     {/if}
                   {/if}
                 </div>
-              {:else}
+              {:else if materialTab === "no_action"}
                 <div class="mat-body">
                   {#if na}
                     <div class="grid">
@@ -812,6 +956,21 @@
                     {/if}
                   {/if}
                 </div>
+              {:else if materialTab === "proxy_preview"}
+                <div class="mat-body">
+                  <p class="pp-admin-help">Link to this proposal's Proxy Preview article. Shown publicly in Written Materials.</p>
+                  <div class="pp-link-row">
+                    <input class="pp-link-input" type="url" bind:value={ppLink} placeholder="https://www.proxypreview.org/…" />
+                    <button class="pp-save-btn" disabled={savingPpLink} on:click={() => saveProxyPreviewLink(pv.id)}>{savingPpLink ? "Saving…" : "Save link"}</button>
+                  </div>
+                  {#if ppLinkMsg}<p class="pp-link-msg {ppLinkMsg.ok ? 'ok' : 'err'}">{ppLinkMsg.text}</p>{/if}
+                  {#if pv.proxy_preview_url}
+                    <div class="pp-current-row">
+                      <a class="pdf-link" href={pv.proxy_preview_url} target="_blank" rel="noreferrer">↗ Open current Proxy Preview article</a>
+                      <button class="pp-clear-btn" disabled={savingPpLink} on:click={() => clearProxyPreviewLink(pv.id)}>Clear</button>
+                    </div>
+                  {/if}
+                </div>
               {/if}
             </div>
             <div class="vote-section">
@@ -857,12 +1016,47 @@
 
           <div class="section">
             <h4>ADMIN NOTES</h4>
+            <p class="note-help">
+              Send a note to the filer about this submission. They'll receive it
+              by email and can see it on their filing to make changes.
+            </p>
 
-            <div class="note-row">
-              <textarea bind:value={adminNote} placeholder="Add review note..."
+            <div class="note-block">
+              <textarea
+                class="note-input"
+                bind:value={adminNote}
+                placeholder="Write a note to the filer…"
               ></textarea>
-              <button class="add-btn">ADD</button>
+              <div class="note-actions">
+                {#if noteMsg}
+                  <span class="note-msg {noteMsg.ok ? 'ok' : 'err'}">{noteMsg.text}</span>
+                {:else}
+                  <span class="note-hint">The filer will be emailed this note.</span>
+                {/if}
+                <button
+                  class="add-btn"
+                  disabled={sendingNote}
+                  on:click={() => addNote(selectedFiling.id)}
+                >
+                  {sendingNote ? "SENDING…" : "SEND NOTE"}
+                </button>
+              </div>
             </div>
+          </div>
+
+          <div class="section anti-esg-section">
+            <label class="anti-esg-row">
+              <input
+                type="checkbox"
+                checked={antiEsg}
+                disabled={savingEsg}
+                on:change={(e) => toggleAntiEsg(selectedFiling.id, e.currentTarget.checked)}
+              />
+              <span class="anti-esg-text">
+                <span class="anti-esg-title">Anti-ESG Resolution</span>
+                <span class="anti-esg-help">Mark this proposal as anti-ESG so it can be identified for Proxy Preview.</span>
+              </span>
+            </label>
           </div>
         </div>
 
@@ -1759,13 +1953,39 @@
     font-size: 11px; font-weight: 600; color: var(--blue);
     background: #fdf3d6; border: 1px solid var(--gold); padding: 2px 8px; border-radius: 3px;
   }
-  .pp-tag {
-    display: inline-block; margin-top: 5px;
-    font-family: "IBM Plex Mono", "Courier New", monospace;
-    font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-    color: var(--blue); background: var(--gold); border: none;
-    padding: 2px 8px; border-radius: 10px;
-    box-shadow: 0 1px 3px rgba(201, 168, 76, 0.5);
+  /* round icon badges in the company cell (Proxy Preview / Anti-ESG) */
+  .badge-icons {
+    display: inline-flex;
+    gap: 7px;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
+  .badge-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 10px;
+    line-height: 1;
+    cursor: default;
+    transition: transform 0.12s ease;
+  }
+
+  .badge-icon:hover {
+    transform: scale(1.12);
+  }
+
+  .pp-icon {
+    background: var(--gold);
+    color: var(--blue);
+  }
+
+  .esg-icon {
+    background: #c0392b;
+    color: #fff;
   }
 
   /* .grid div:first-child {
@@ -1774,31 +1994,211 @@
     font-size: 11px;
   } */
 
-  .note-row {
+  .note-help {
+    margin: 4px 0 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #5b6470;
+  }
+
+  .note-block {
+    border: 1px solid #d7d0c4;
+    border-radius: 8px;
+    background: #fff;
+    padding: 12px;
+  }
+
+  .note-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 92px;
+    max-height: 320px;
+    padding: 10px 12px;
+    border: 1px solid #d7d0c4;
+    border-radius: 6px;
+    resize: vertical; /* grip only grows the textarea, never the button */
+    font: inherit;
+    line-height: 1.5;
+  }
+
+  .note-input:focus {
+    outline: none;
+    border-color: #1a3a5c;
+    box-shadow: 0 0 0 2px rgba(26, 58, 92, 0.12);
+  }
+
+  .note-actions {
     display: flex;
-    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     margin-top: 10px;
   }
 
-  .note-row textarea {
-    flex: 1;
-    padding: 10px;
-    border-radius: 6px;
-    border: 1px solid #ccc;
+  .note-hint {
+    font-size: 12px;
+    color: #8a8f98;
   }
 
   .add-btn {
+    flex: none; /* never stretch to the textarea's height */
+    align-self: center;
+    margin: 0; /* override the generic .add-btn margin-top above */
     background: #1a3a5c;
     color: white;
-    padding: 0 18px;
+    padding: 11px 18px; /* match .vote-save / .pp-save-btn */
     border-radius: 6px;
     border: none;
     cursor: pointer;
     font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
   .add-btn:hover {
     background: #16324a;
+  }
+
+  .add-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .note-msg {
+    font-size: 13px;
+  }
+
+  .note-msg.ok {
+    color: #1a7a3c;
+  }
+
+  .note-msg.err {
+    color: #b3261e;
+  }
+
+  .anti-esg-section {
+    border-top: 1px solid #e6e1d6;
+    padding-top: 16px;
+  }
+
+  .anti-esg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .anti-esg-row input[type="checkbox"] {
+    width: 16px; /* override global input{width:100%} */
+    height: 16px;
+    margin-top: 2px;
+    flex: none;
+    cursor: pointer;
+  }
+
+  .anti-esg-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .anti-esg-title {
+    font-weight: 600;
+    color: #1a3a5c;
+    font-size: 14px;
+  }
+
+  .anti-esg-help {
+    font-size: 12px;
+    color: #6b7280;
+  }
+
+  .pp-admin-help {
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.5;
+    margin: 0 0 10px;
+  }
+
+  .pp-link-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .pp-link-input {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid #d7d0c4;
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  .pp-link-input:focus {
+    outline: none;
+    border-color: #1a3a5c;
+    box-shadow: 0 0 0 2px rgba(26, 58, 92, 0.12);
+  }
+
+  /* match the navy admin buttons (same as .vote-save) */
+  .pp-save-btn {
+    flex: none;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 13px;
+    font-family: var(--sans) !important;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .pp-save-btn:hover {
+    background: var(--blue-light);
+  }
+
+  .pp-save-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .pp-current-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 12px;
+  }
+
+  .pp-clear-btn {
+    background: none;
+    border: none;
+    color: #b3261e;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .pp-clear-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .pp-link-msg {
+    font-size: 13px;
+    margin: 8px 0 0;
+  }
+
+  .pp-link-msg.ok {
+    color: #1a7a3c;
+  }
+
+  .pp-link-msg.err {
+    color: #b3261e;
   }
 
   .admin-submit-btn {

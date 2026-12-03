@@ -1,8 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 
-// Submitting now happens via the "Submit Filing" popup (SubmitFilingModal),
-// opened from the header. This old page is retired — send visitors home.
-// (This route will later become the "My Filings" page per Phase 2 scope.)
+// Legacy route retired. The old "account settings" link pointed here; it now
+// lives at /account, so forward any stale /dashboard link/bookmark there.
 export const load = async () => {
-  throw redirect(302, '/');
+  throw redirect(302, '/account');
 };

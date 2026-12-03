@@ -17,6 +17,8 @@
 
   let { data } = $props();
 
+  let userMenuOpen = $state(false);
+
   async function logout() {
     await fetch("/api/auth/logout", {
       method: "POST",
@@ -103,7 +105,19 @@
       {#if data.user}
         <button class="btn-link" onclick={() => (showSubmit = true)}>Submit Filing</button>
 
-        <button class="btn-logout" onclick={logout}> Logout </button>
+        <div class="user-menu">
+          <button class="user-menu-trigger" onclick={() => (userMenuOpen = !userMenuOpen)} aria-haspopup="true" aria-expanded={userMenuOpen}>
+            {data.user.org_name || data.user.email || "Account"}
+            <span class="caret" class:open={userMenuOpen}>▾</span>
+          </button>
+          {#if userMenuOpen}
+            <div class="user-menu-backdrop" onclick={() => (userMenuOpen = false)} role="presentation"></div>
+            <div class="user-menu-dropdown" role="menu">
+              <a href="/account" role="menuitem" onclick={() => (userMenuOpen = false)}>Account Settings</a>
+              <button type="button" class="user-menu-logout" role="menuitem" onclick={logout}>Logout</button>
+            </div>
+          {/if}
+        </div>
       {:else}
         <a href="/login">Sign In</a>
         <a href="/signup">Sign Up</a>
@@ -230,4 +244,32 @@
     cursor: pointer;
   }
   .btn-link:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+  /* Signed-in user dropdown (org name → Account Settings / Logout) */
+  .user-menu { position: relative; }
+  .user-menu-trigger {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px;
+    font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 7px 12px; cursor: pointer; max-width: 240px;
+  }
+  .user-menu-trigger:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .user-menu-trigger .caret { font-size: 10px; transition: transform 0.15s; }
+  .user-menu-trigger .caret.open { transform: rotate(180deg); }
+
+  .user-menu-backdrop { position: fixed; inset: 0; z-index: 90; }
+  .user-menu-dropdown {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 95; min-width: 180px;
+    background: #fff; border: 1px solid var(--g2); border-radius: 6px; box-shadow: var(--shadow-lg);
+    padding: 4px; display: flex; flex-direction: column;
+  }
+  .user-menu-dropdown a, .user-menu-logout {
+    text-align: left; background: none; border: none; cursor: pointer;
+    font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--g5); text-decoration: none; padding: 9px 12px; border-radius: 4px;
+  }
+  .user-menu-dropdown a:hover, .user-menu-logout:hover { background: var(--paper); color: var(--blue); }
+  .user-menu-logout { color: var(--g5); border-top: 1px solid var(--g1); margin-top: 2px; }
+  .user-menu-logout:hover { color: var(--accent); }
 </style>

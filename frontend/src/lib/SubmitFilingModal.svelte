@@ -61,6 +61,7 @@
   }
   let proposal_text = $state("");
   let proxy_status = $state("");
+  let date_submitted_to_company = $state("");
 
   // ── Company typeahead (New Proposal) ──
   // Match ignoring spaces/punctuation so "PaloAlto" finds "Palo Alto Networks, Inc."
@@ -312,13 +313,14 @@
     meetingDateInput = isoToMdy(meeting_date);
     meeting_date_known = !!p.meeting_date_known;
     proxy_status = p.proxy_status ?? "";
+    date_submitted_to_company = p.date_submitted_to_company ? String(p.date_submitted_to_company).slice(0, 10) : "";
     primary_file = null; // keep existing PDF unless they upload a new one
     proposalDdOpen = false; // close the search dropdown after picking
   }
 
   function resetFields() {
     company_name = registrant_cik = proposal_topic = proposal_topic_other = "";
-    meeting_date = ""; meetingDateInput = ""; meeting_date_known = false; proposal_text = ""; proxy_status = "";
+    meeting_date = ""; meetingDateInput = ""; meeting_date_known = false; proposal_text = ""; proxy_status = ""; date_submitted_to_company = "";
     parent_proposal_id = ""; proposalSearch = ""; edit_id = ""; proposalDdOpen = false;
     exclusion_bases = []; notice_date = ""; noticeDateInput = ""; basisDdOpen = false;
     def14a_link = ""; item_number = ""; voluntary_5m = false; exempt_agm_date = ""; exemptAgmInput = ""; exempt_agm_known = true;
@@ -341,7 +343,7 @@
   function hasEntries() {
     return !!(
       company_name || registrant_cik || proposal_topic || proposal_topic_other ||
-      meetingDateInput || proposal_text || proxy_status ||
+      meetingDateInput || proposal_text || proxy_status || date_submitted_to_company ||
       proposalSearch || parent_proposal_id || edit_id ||
       (exclusion_bases && exclusion_bases.length) || noticeDateInput ||
       def14a_link || item_number || voluntary_5m || exemptAgmInput ||
@@ -420,6 +422,7 @@
       fd.append("meeting_date", meeting_date);
       fd.append("meeting_date_known", meeting_date_known);
       fd.append("proxy_status", proxy_status);
+      fd.append("date_submitted_to_company", date_submitted_to_company);
       fd.append("proxy_preview_interest", proxyPreviewInterest);
       fd.append("primary_file", primary_file);
     } else if (mode === "no_action") {
@@ -460,6 +463,7 @@
       fd.append("meeting_date", meeting_date);
       fd.append("meeting_date_known", meeting_date_known);
       fd.append("proxy_status", proxy_status);
+      fd.append("date_submitted_to_company", date_submitted_to_company);
       if (primary_file) fd.append("primary_file", primary_file);
     } else if (mode === "standalone") {
       if (!def14a_link || !std_company || !std_topic || !primary_file) {
@@ -726,6 +730,12 @@
                   <option value="excluded">Excluded</option>
                   <option value="withdrawn">Withdrawn</option>
                 </select>
+              </div>
+
+              <div class="form-row">
+                <label>Date Submitted to Company <span class="optional">(Optional)</span></label>
+                <input type="date" bind:value={date_submitted_to_company} />
+                <div class="helper">The date you submitted this proposal to the company, if known.</div>
               </div>
 
               <div class="form-row">

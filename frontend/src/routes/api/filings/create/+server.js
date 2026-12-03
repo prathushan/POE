@@ -49,6 +49,7 @@ export const POST = async ({ request, locals }) => {
       const meeting_date = form.get('meeting_date') || null;
       const meeting_date_known = form.get('meeting_date_known') === 'true';
       const proxy_status = form.get('proxy_status') || null;
+      const date_submitted_to_company = form.get('date_submitted_to_company') || null;
       const proxy_preview_interest = form.get('proxy_preview_interest') === 'true';
       const primary = form.get('primary_file');
 
@@ -62,13 +63,13 @@ export const POST = async ({ request, locals }) => {
           (accession_number, filing_type, company_name, company_cik, memo_submitter,
            filer_user_id, filer_name, filer_cik, contact_name, contact_cik, contact_email,
            subject, proposal_topic, proposal_text, meeting_date, meeting_date_known, proxy_status, proxy_preview_interest,
-           pdf_s3_key, pdf_filename, status)
-         VALUES ($1,'proposal',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'pending')`,
+           date_submitted_to_company, pdf_s3_key, pdf_filename, status)
+         VALUES ($1,'proposal',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,'pending')`,
         [
           'PROP-' + Date.now(), company_name, registrant_cik, company_name,
           user.id, user.org_name, user.cik, user.contact_name || '-', user.cik, user.email,
           proposal_topic, proposal_topic, proposal_text, meeting_date, meeting_date_known, proxy_status, proxy_preview_interest,
-          pdf.key, pdf.filename,
+          date_submitted_to_company, pdf.key, pdf.filename,
         ]
       );
       // Notify the Proxy Preview team when the filer opts in (fire-and-forget so

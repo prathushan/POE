@@ -224,6 +224,7 @@
                 <div>Registrant CIK</div><div>{record.company_cik || "-"}</div>
                 <div>Proposal Topic</div><div>{#if record.proposal_topic}<span class="pd-chip">{record.proposal_topic}</span>{:else}-{/if}</div>
                 <div>Annual Meeting</div><div>{fmt(record.meeting_date)} <span class="pd-muted">{record.meeting_date_known ? "Confirmed" : "Estimated"}</span></div>
+                {#if record.date_submitted_to_company}<div>Submitted to Company</div><div>{fmt(record.date_submitted_to_company)}</div>{/if}
               </div>
             </div>
             <div>

@@ -36,6 +36,47 @@
   let agmKnown = $state(record?.meeting_date_known ? "known" : "estimated");
   let saving = $state(false);
 
+  // "Report an issue with this filing" popup
+  let showReport = $state(false);
+  let reportText = $state("");
+  let reportSending = $state(false);
+  let reportMsg = $state(null); // { text, ok }
+
+  function closeReport() {
+    showReport = false;
+    reportText = "";
+    reportMsg = null;
+    reportSending = false;
+  }
+
+  async function submitReport() {
+    const msg = reportText.trim();
+    if (!msg) {
+      reportMsg = { text: "Please enter a message.", ok: false };
+      return;
+    }
+    reportSending = true;
+    reportMsg = null;
+    try {
+      const res = await fetch("/api/filings/report-issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: record.id, message: msg }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        reportMsg = { text: d?.message || "Could not send your report.", ok: false };
+        return;
+      }
+      reportMsg = { text: "Thanks — your report has been sent to the POE administrators.", ok: true };
+      reportText = "";
+    } catch (e) {
+      reportMsg = { text: "Server error — please try again.", ok: false };
+    } finally {
+      reportSending = false;
+    }
+  }
+
   function openAttach(mode) {
     attachMode = mode;
     attachOpen = true;
@@ -135,7 +176,7 @@
   <meta name="twitter:image" content={ogImage} />
 </svelte:head>
 
-<svelte:window onclick={onDocClick} />
+<svelte:window onclick={onDocClick} onkeydown={(e) => { if (e.key === "Escape" && showReport) closeReport(); }} />
 
 <div class="detail-page">
   <div class="card">
@@ -262,6 +303,7 @@
               <div>Registrant CIK</div><div>{record.company_cik || "-"}</div>
               <div>Proposal Topic</div><div>{#if record.proposal_topic}<span class="topic-chip">{record.proposal_topic}</span>{:else}-{/if}</div>
               <div>Annual Meeting</div><div>{fmt(record.meeting_date)} <span class="muted">{record.meeting_date_known ? "Confirmed" : "Estimated"}</span></div>
+              {#if record.date_submitted_to_company}<div>Submitted to Company</div><div>{fmt(record.date_submitted_to_company)}</div>{/if}
             </div>
           </div>
           <div>
@@ -320,12 +362,47 @@
           {/if}
         </div>
       {/if}
+
+      <div class="report-row">
+        <button type="button" class="report-link" onclick={() => (showReport = true)}>
+          Report an issue with this filing
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 {#if isOwner}
   <SubmitFilingModal bind:open={attachOpen} user={data.user} initialMode={attachMode} lockedProposal={record} />
+{/if}
+
+{#if showReport}
+  <div class="report-overlay" onclick={closeReport} role="presentation">
+    <div class="report-modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Report an issue with this filing">
+      <button type="button" class="report-x" aria-label="Close" onclick={closeReport}>×</button>
+
+      {#if reportMsg?.ok}
+        <div class="report-done">
+          <div class="report-done-icon">✓</div>
+          <h3 class="report-title">Report sent</h3>
+          <p class="report-prompt">{reportMsg.text}</p>
+          <button type="button" class="report-submit" onclick={closeReport}>Done</button>
+        </div>
+      {:else}
+        <div class="report-head">
+          <span class="report-flag" aria-hidden="true">⚑</span>
+          <h3 class="report-title">Report an issue with this filing</h3>
+        </div>
+        <p class="report-prompt">Please explain why you believe there is an issue with this filing.</p>
+        <textarea class="report-text" bind:value={reportText} rows="5" placeholder="Describe the issue…" oninput={() => { if (reportMsg) reportMsg = null; }}></textarea>
+        {#if reportMsg}<p class="report-msg err">{reportMsg.text}</p>{/if}
+        <div class="report-actions">
+          <button type="button" class="report-cancel" onclick={closeReport}>Cancel</button>
+          <button type="button" class="report-submit" disabled={reportSending} onclick={submitReport}>{reportSending ? "Sending…" : "Submit report"}</button>
+        </div>
+      {/if}
+    </div>
+  </div>
 {/if}
 
 <style>
@@ -434,4 +511,71 @@
     .two-col { grid-template-columns: 1fr; }
     .lifecycle { overflow-x: auto; }
   }
+
+  .report-row { text-align: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #ecece6; }
+  .report-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: none; border: none; cursor: pointer;
+    color: #6b7585; font-size: 13px; padding: 4px;
+  }
+  .report-link::before { content: "⚑"; font-size: 12px; }
+  .report-link:hover { color: #b3261e; }
+
+  .report-overlay {
+    position: fixed; inset: 0; background: rgba(20, 33, 54, 0.5);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 1000;
+  }
+  .report-modal {
+    position: relative; background: #fff; border-radius: 12px;
+    border-top: 3px solid #c9a84c;
+    width: 100%; max-width: 470px; padding: 24px 26px 22px;
+    box-shadow: 0 18px 50px rgba(19, 41, 75, 0.28);
+  }
+  .report-x {
+    position: absolute; top: 12px; right: 14px;
+    background: none; border: none; font-size: 22px; line-height: 1;
+    color: #9aa3af; cursor: pointer;
+  }
+  .report-x:hover { color: #13294b; }
+
+  .report-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .report-flag {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #fdeceb; color: #c0392b; font-size: 15px; flex: none;
+  }
+  .report-head .report-title { margin: 0; }
+
+  .report-title { margin: 0 0 6px; font-size: 18px; color: #13294b; font-family: 'DM Serif Display', serif; }
+  .report-prompt { margin: 0 0 14px; font-size: 14px; color: #5b6470; line-height: 1.55; }
+  .report-text {
+    width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical;
+    padding: 11px 13px; border: 1px solid #d7d0c4; border-radius: 8px;
+    font: inherit; line-height: 1.5;
+  }
+  .report-text:focus { outline: none; border-color: #13294b; box-shadow: 0 0 0 2px rgba(19,41,75,0.12); }
+  .report-msg { margin: 10px 0 0; font-size: 13px; }
+  .report-msg.err { color: #b3261e; }
+  .report-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .report-cancel {
+    background: none; border: 1px solid #d7d0c4; border-radius: 7px;
+    padding: 10px 18px; font-size: 13px; font-weight: 600; color: #5b6470; cursor: pointer;
+  }
+  .report-cancel:hover { background: #f5f3ee; }
+  .report-submit {
+    background: #13294b; color: #fff; border: none; border-radius: 7px;
+    padding: 10px 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .report-submit:hover { background: #1d3a63; }
+  .report-submit:disabled { opacity: 0.6; cursor: default; }
+
+  .report-done { text-align: center; padding: 8px 0 2px; }
+  .report-done-icon {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: #e6f4ea; color: #1a7a3c; font-size: 26px;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+  }
+  .report-done .report-title { margin-bottom: 6px; }
+  .report-done .report-submit { margin-top: 16px; }
 </style>

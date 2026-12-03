@@ -51,6 +51,7 @@ export const POST = async ({ request, locals }) => {
     const meeting_date = form.get('meeting_date') || null;
     const meeting_date_known = form.get('meeting_date_known') === 'true';
     const proxy_status = form.get('proxy_status') || null;
+    const date_submitted_to_company = form.get('date_submitted_to_company') || null;
     if (!company_name || !registrant_cik || !proposal_topic) {
       return json({ message: 'Missing required proposal fields' }, { status: 400 });
     }
@@ -63,11 +64,12 @@ export const POST = async ({ request, locals }) => {
           SET company_name = $2::text, memo_submitter = $2::text, company_cik = $3,
               subject = $4::text, proposal_topic = $4::text, proposal_text = $5,
               meeting_date = $6, meeting_date_known = $7, proxy_status = $8,
-              pdf_s3_key = COALESCE($9, pdf_s3_key),
-              pdf_filename = COALESCE($10, pdf_filename)
+              date_submitted_to_company = $9,
+              pdf_s3_key = COALESCE($10, pdf_s3_key),
+              pdf_filename = COALESCE($11, pdf_filename)
         WHERE id = $1`,
       [id, company_name, registrant_cik, proposal_topic, proposal_text,
-       meeting_date, meeting_date_known, proxy_status, pdf.key, pdf.filename]
+       meeting_date, meeting_date_known, proxy_status, date_submitted_to_company, pdf.key, pdf.filename]
     );
     return json({ success: true });
   } catch (err) {

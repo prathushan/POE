@@ -65,6 +65,7 @@ export const GET = async ({ setHeaders }) => {
         to_char(meeting_date, 'YYYY-MM-DD') AS meeting_date,
         meeting_date_known,
         proxy_status,
+        to_char(date_submitted_to_company, 'YYYY-MM-DD') AS date_submitted_to_company,
         exclusion_basis,
         to_char(notice_date, 'YYYY-MM-DD') AS notice_date,
         company_letter_pdf_s3_key,

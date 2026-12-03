@@ -61,6 +61,7 @@ export const GET = async () => {
         proposal_text,
         to_char(meeting_date, 'YYYY-MM-DD') AS meeting_date,
         meeting_date_known,
+        to_char(date_submitted_to_company, 'YYYY-MM-DD') AS date_submitted_to_company,
         proxy_status,
         exclusion_basis,
         notice_date,

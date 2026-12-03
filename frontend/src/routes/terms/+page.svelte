@@ -86,7 +86,7 @@
   <section>
     <h2>9. Intellectual Property</h2>
     <p>
-      User filings are published under CC BY 4.0. The platform design, branding, and code belong to <em>As You Sow</em>.
+      User submissions are published under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. Others may copy, share, republish, or adapt your content (with attribution), but you retain ownership of your original content. The platform design, branding, and code belong to <em>As You Sow</em>.
     </p>
   </section>
 
@@ -107,7 +107,7 @@
   <section>
     <h2>12. Contact</h2>
     <p>
-      For questions, contact: contact@proxyopenexchange.org
+      For questions, contact: <a href="mailto:contact@proxyopenexchange.org">contact@proxyopenexchange.org</a>
     </p>
   </section>
 
@@ -115,50 +115,100 @@
 
 <style>
 .terms-container {
-  max-width: 900px;
-  margin: 60px auto;
-  padding: 20px;
-  line-height: 1.7;
-  color: #333;
-  font-family: 'DM Serif Display', serif;
+  max-width: 780px;
+  margin: 56px auto 80px;
+  padding: 48px 56px;
+  background: #fff;
+  border: 1px solid var(--g2);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.75;
+  color: var(--g5);
+  font-family: var(--sans);
+  font-size: 15.5px;
 }
 
 h1 {
-  font-size: 32px;
-  margin-bottom: 10px;
-  color: #1f3b5b;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.15;
+  margin: 0 0 10px;
+  color: var(--blue);
 }
 
 .updated {
-  font-size: 13px;
-  color: #777;
-  margin-bottom: 30px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--g4);
+  margin: 0 0 8px;
+}
+
+/* gold divider under the title */
+.terms-container > h1 + .updated::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 3px;
+  background: var(--gold);
+  border-radius: 2px;
+  margin-top: 20px;
 }
 
 section {
-  margin-bottom: 25px;
+  margin-bottom: 30px;
 }
 
 h2 {
-  font-size: 18px;
-  margin-bottom: 8px;
-  color: #1f3b5b;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 400;
+  margin: 0 0 10px;
+  color: var(--blue);
+}
+
+p {
+  margin: 0 0 10px;
 }
 
 ul {
-  margin-top: 8px;
-  padding-left: 20px;
+  margin: 10px 0 0;
+  padding-left: 22px;
 }
 
 li {
-  margin-bottom: 5px;
+  margin-bottom: 7px;
+}
+
+a {
+  color: var(--blue-light);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color .15s ease;
+}
+
+a:hover {
+  color: var(--gold);
 }
 
 .highlight {
-  background: #fffbea;
-  border: 1px solid #e6d8a8;
-  padding: 10px;
+  background: var(--paper-warm);
+  border-left: 4px solid var(--gold);
+  padding: 14px 18px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--g5);
+  letter-spacing: .01em;
+}
+
+@media (max-width: 640px) {
+  .terms-container {
+    margin: 24px 16px 48px;
+    padding: 32px 24px;
+  }
+  h1 { font-size: 28px; }
 }
 </style>

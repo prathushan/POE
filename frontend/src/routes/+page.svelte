@@ -272,7 +272,7 @@
 <!-- MAIN -->
 <div class="container main-layout">
   <!-- LEFT TABLE -->
-  <div>
+  <div class="col-main">
     <div class="section-header">
       <h3>All Proposals</h3>
     </div>
@@ -297,6 +297,7 @@
       {/if}
     </p>
 
+    <div class="table-scroll">
     <table class="filing-table">
       <!-- <thead>
         <tr>
@@ -342,6 +343,7 @@
         {/if}
       </tbody>
     </table>
+    </div>
     <ProposalDetail bind:open={detailOpen} record={selectedFiling} exempt={detailExempt} noAction={detailNoAction} user={data.user} />
     <!-- ✅ PAGINATION -->
     <div class="pagination">
@@ -503,7 +505,19 @@
   }
 
   /* proposal-centric index — fixed layout so it never scrolls horizontally */
+  /* The table lives in a grid column; grid/flex items default to min-width:auto,
+     which lets the table's min-width push the page wide. min-width:0 lets the
+     column shrink so the scroll container (below) can take over instead. */
+  .col-main { min-width: 0; }
+  /* Let the table scroll sideways instead of squishing on narrow screens. */
+  .table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .filing-table { table-layout: fixed; width: 100%; }
+  /* On phones, keep columns at readable widths and scroll horizontally so every
+     field stays aligned across all proposals. */
+  @media (max-width: 680px) {
+    .table-scroll { border: 1px solid var(--g2, #d4cfc5); border-radius: 6px; }
+    .filing-table { min-width: 720px; }
+  }
   .filing-table thead th {
     cursor: pointer; user-select: none;
     white-space: normal; word-break: normal; overflow-wrap: break-word; hyphens: auto;

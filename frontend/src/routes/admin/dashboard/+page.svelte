@@ -593,6 +593,28 @@
     </div>
   </div>
 
+  <!-- SEARCH + ATTACHMENT FILTER (above the tabs) -->
+  <div class="filter-bar">
+    <input
+      class="admin-search"
+      type="search"
+      bind:value={search}
+      on:input={applyFilter}
+      placeholder="Search company, filer, topic, CIK, exclusion basis…"
+    />
+    <span class="filter-label">FILTER:</span>
+    <select bind:value={attachFilter} on:change={() => setAttachFilter(attachFilter)}>
+      <option value="all">All proposals</option>
+      <option value="has_na">Has No-Action</option>
+      <option value="no_na">Without No-Action</option>
+      <option value="has_es">Has Exempt Solicitation</option>
+      <option value="no_es">Without Exempt Solicitation</option>
+      <option value="pp_interest">Proxy Preview</option>
+      <option value="anti_esg">Anti-ESG</option>
+    </select>
+    <span class="filter-count">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
+  </div>
+
   <!-- TABS -->
   <div class="tabs">
     <div
@@ -631,28 +653,6 @@
     </button>
     -->
 
-  </div>
-
-  <!-- SEARCH + ATTACHMENT FILTER -->
-  <div class="filter-bar">
-    <input
-      class="admin-search"
-      type="search"
-      bind:value={search}
-      on:input={applyFilter}
-      placeholder="Search company, filer, topic, CIK, exclusion basis…"
-    />
-    <span class="filter-label">FILTER:</span>
-    <select bind:value={attachFilter} on:change={() => setAttachFilter(attachFilter)}>
-      <option value="all">All proposals</option>
-      <option value="has_na">Has No-Action</option>
-      <option value="no_na">Without No-Action</option>
-      <option value="has_es">Has Exempt Solicitation</option>
-      <option value="no_es">Without Exempt Solicitation</option>
-      <option value="pp_interest">Proxy Preview</option>
-      <option value="anti_esg">Anti-ESG</option>
-    </select>
-    <span class="filter-count">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
   </div>
 
   <!-- TABLE -->
@@ -1165,9 +1165,10 @@
     display: flex;
     gap: 20px;
     margin-bottom: 30px;
+    flex-wrap: wrap;   /* cards wrap onto new rows instead of overflowing on mobile */
   }
   .stat-card {
-    flex: 1;
+    flex: 1 1 120px;   /* min basis so 5 cards wrap gracefully on narrow screens */
     background: #fff;
     border-radius: 6px;
     padding: 20px;
@@ -1229,6 +1230,7 @@
     border-bottom: 1px solid #ddd;
     margin-bottom: 20px;
     font-family: "IBM Plex Mono", "Courier New", monospace !important;
+    flex-wrap: wrap;   /* tabs wrap instead of overflowing on mobile */
   }
 
   .tabs div {
@@ -1260,7 +1262,19 @@
   .table-wrap {
     background: white;
     border-radius: 10px;
-    overflow: hidden;
+    /* Scroll sideways on narrow screens instead of squishing the columns. */
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* On phones keep the columns at readable widths and scroll horizontally so
+     every field stays aligned across all rows. */
+  @media (max-width: 680px) {
+    .filing-table { min-width: 880px; }
+    /* Let the search + filter controls shrink and go full-width so they don't
+       push the page wide on phones. */
+    .admin-search { min-width: 0; max-width: none; flex-basis: 100%; }
+    .filter-bar select { flex: 1 1 auto; }
+    .tabs { gap: 12px 18px; }
   }
 
   table {
@@ -1534,8 +1548,8 @@
   }
   .edit-input:focus { outline: none; border-color: var(--blue-light); }
   .edit-textarea { min-height: 84px; resize: vertical; line-height: 1.5; margin-top: 4px; }
-  .edit-meeting { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .edit-meeting .edit-input { width: auto; }
+  .edit-meeting { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .edit-meeting .edit-input { width: 100%; }
   .company-ta { position: relative; }
   .company-ta-dd {
     position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 30;
@@ -1817,6 +1831,7 @@
   .filter-bar {
     display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
     font-family: "IBM Plex Mono", "Courier New", monospace;
+    flex-wrap: wrap;   /* search / filter / count wrap instead of overflowing on mobile */
   }
   .filter-label { font-size: 11px; letter-spacing: 0.05em; color: #6b7585; }
   .filter-bar select {

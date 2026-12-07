@@ -12,7 +12,7 @@ const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 // For a Google Workspace account (softscripts.net), use smtp.gmail.com:587 with
 // an App Password (not the normal login password).
 async function sendResetEmail(email, resetUrl) {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = env;
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_REPLY_TO } = env;
 
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
     console.log(`[PASSWORD RESET] (email not configured) ${email}: ${resetUrl}`);
@@ -28,6 +28,7 @@ async function sendResetEmail(email, resetUrl) {
 
   await transporter.sendMail({
     from: SMTP_FROM || SMTP_USER,
+    ...(SMTP_REPLY_TO ? { replyTo: SMTP_REPLY_TO } : {}),
     to: email,
     subject: 'Reset your POE password',
     text:

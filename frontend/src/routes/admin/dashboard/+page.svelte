@@ -23,9 +23,12 @@
     exempt: 0,
   });
 
+  let adminUser = $state(null); // the signed-in admin (for the header + sign out)
+
   onMount(async () => {
     const admin = localStorage.getItem("admin");
     if (!admin) { window.location.href = "/admin/login"; return; }
+    try { adminUser = JSON.parse(admin); } catch { adminUser = null; }
 
     try {
       const res = await fetch("/api/admin/filings");
@@ -35,6 +38,11 @@
       loading = false;
     }
   });
+
+  function signOut() {
+    try { localStorage.removeItem("admin"); } catch {}
+    window.location.href = "/admin/login";
+  }
 
   function updateUI() {
     const visible = filings.filter((f) => f.status !== "deleted");
@@ -116,7 +124,7 @@
   // ── search + pagination ──
   let search = $state("");
   let currentPage = $state(1);
-  const pageSize = 15;
+  const pageSize = 10; // 10 per page, consistent with the public home index
   let pagedRows = $derived(
     filtered.slice((currentPage - 1) * pageSize, (currentPage - 1) * pageSize + pageSize),
   );
@@ -545,7 +553,13 @@
 
 <div class="container">
   <div class="header"></div>
-  <h2 class="title">Admin Dashboard</h2>
+  <div class="dash-head">
+    <h2 class="title">Admin Dashboard</h2>
+    <div class="dash-actions">
+      <a class="export-btn" href="/api/admin/export" title="Download all filings as a spreadsheet (opens in Excel)">⬇ Export to Excel</a>
+      <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
+    </div>
+  </div>
 
   {#if loading}
     <div class="poe-loader"><div class="poe-spinner"><span>POE</span></div><p>Loading dashboard…</p></div>
@@ -1120,6 +1134,31 @@
     color: #1a3a5c;
     font-family: "DM Serif Display", Georgia, serif !important;
   }
+
+  .dash-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 25px;
+  }
+  .dash-head .title { margin-bottom: 0 !important; }
+  .export-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1a3a5c; color: #fff; text-decoration: none;
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 9px 16px; border-radius: 6px; white-space: nowrap;
+  }
+  .export-btn:hover { background: #16324a; }
+
+  .dash-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .admin-id {
+    font-family: var(--mono); font-size: 12px; color: #5f5e5a;
+    letter-spacing: 0.02em;
+  }
+  .signout-btn {
+    background: none; border: 1px solid #c9c4b8; border-radius: 6px;
+    padding: 8px 14px; font-family: var(--sans); font-size: 13px; font-weight: 600;
+    color: #1a3a5c; cursor: pointer; white-space: nowrap;
+  }
+  .signout-btn:hover { background: #efe9dc; }
 
   /* STATS */
   .stats {

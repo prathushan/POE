@@ -38,7 +38,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 
-export const POST = async ({ request }) => {
+export const POST = async ({ request, cookies }) => {
   try {
     const { email, password } = await request.json();
 
@@ -57,6 +57,11 @@ export const POST = async ({ request }) => {
     if (password !== admin.password_hash) {
       return json({ message: 'Invalid password' }, { status: 401 });
     }
+
+    // Signing in as admin ends any signed-in filer session (mutually exclusive).
+    // Must match the attributes the 'user' cookie was set with (secure:false),
+    // or the browser treats the Secure delete as a different cookie and keeps it.
+    cookies.set('user', '', { path: '/', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 0 });
 
     return json({
       success: true,

@@ -106,8 +106,15 @@
         <button class="btn-link" onclick={() => (showSubmit = true)}>Submit Filing</button>
 
         <div class="user-menu">
-          <button class="user-menu-trigger" onclick={() => (userMenuOpen = !userMenuOpen)} aria-haspopup="true" aria-expanded={userMenuOpen}>
-            {data.user.org_name || data.user.email || "Account"}
+          <button
+            class="user-menu-trigger"
+            onclick={() => (userMenuOpen = !userMenuOpen)}
+            aria-haspopup="true"
+            aria-expanded={userMenuOpen}
+            aria-label="Account menu"
+            title={data.user.contact_name || data.user.org_name || data.user.email || "Account"}
+          >
+            <span class="user-avatar">{(data.user.contact_name || data.user.org_name || "?").trim().charAt(0).toUpperCase()}</span>
             <span class="caret" class:open={userMenuOpen}>▾</span>
           </button>
           {#if userMenuOpen}
@@ -248,13 +255,18 @@
   /* Signed-in user dropdown (org name → Account Settings / Logout) */
   .user-menu { position: relative; }
   .user-menu-trigger {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; gap: 5px;
     color: rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px;
-    font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
-    padding: 7px 12px; cursor: pointer; max-width: 240px;
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px;
+    padding: 4px 9px 4px 4px; cursor: pointer;
   }
   .user-menu-trigger:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .user-avatar {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #c9a84c; color: #13294b;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; line-height: 1;
+  }
   .user-menu-trigger .caret { font-size: 10px; transition: transform 0.15s; }
   .user-menu-trigger .caret.open { transform: rotate(180deg); }
 

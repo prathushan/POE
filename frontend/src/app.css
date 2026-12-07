@@ -107,6 +107,11 @@ header{background:var(--blue);border-bottom:4px solid var(--gold);}
 .stat-item{text-align:center;padding:12px 8px;background:var(--paper);border-radius:4px;}
 .stat-number{font-family:var(--serif);font-size:28px;color:var(--blue);line-height:1;}
 .stat-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--g4);margin-top:4px;}
+.stat-refresh{display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;font:inherit;background:var(--gold,#c9a84c);border-radius:4px;transition:filter .15s ease;}
+.stat-refresh:hover{filter:brightness(0.94);}
+.refresh-logo{font-family:var(--serif);font-weight:700;font-size:22px;color:var(--blue,#13294b);line-height:1;letter-spacing:.02em;}
+.stat-refresh.spinning .refresh-logo{animation:poe-spin .7s linear infinite;}
+@keyframes poe-spin{to{transform:rotate(360deg);}}
 .resource-list{list-style:none;}
 .resource-list li{padding:8px 0;border-bottom:1px solid var(--g1);}
 .resource-list li:last-child{border-bottom:none;}

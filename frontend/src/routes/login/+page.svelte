@@ -71,10 +71,11 @@ async function login() {
     if (res.ok && data.success) {
 
       message = 'Login successful! Redirecting...';
- 
-      // 🔥 THIS LINE FIXES YOUR ISSUE
 
-      window.location.href = '/dashboard';
+      // Signing in as a filer ends any admin session (mutually exclusive).
+      try { localStorage.removeItem('admin'); } catch {}
+      // After login, land on the public home page (not the account page).
+      window.location.href = '/';
  
     } else {
 

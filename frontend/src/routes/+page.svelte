@@ -124,17 +124,37 @@
   let currentPage = $state(1);
   const pageSize = 10;
 
+  async function loadData() {
+    const res = await fetch("/api/filings/public");
+    filings = await res.json();
+    const statsRes = await fetch("/api/filings/stats");
+    stats = await statsRes.json();
+  }
+
   onMount(async () => {
     try {
-      const res = await fetch("/api/filings/public");
-      filings = await res.json();
-
-      const statsRes = await fetch("/api/filings/stats");
-      stats = await statsRes.json();
+      await loadData();
     } finally {
       loading = false;
     }
   });
+
+  // Refresh the tracker + table without a full page reload (the POE badge below).
+  // Also resets search / sort / pagination back to the original defaults.
+  let refreshing = $state(false);
+  async function refreshTracker() {
+    if (refreshing) return;
+    refreshing = true;
+    search = "";
+    sortColumn = "created_at";
+    sortDirection = "desc";
+    currentPage = 1;
+    try {
+      await loadData();
+    } finally {
+      refreshing = false;
+    }
+  }
 
   function getPaginated() {
     const start = (currentPage - 1) * pageSize;
@@ -374,6 +394,16 @@
             <div class="stat-number">{tracker.exempt}</div>
             <div class="stat-label">Exempt Solicitation</div>
           </div>
+          <button
+            type="button"
+            class="stat-item stat-refresh"
+            class:spinning={refreshing}
+            on:click={refreshTracker}
+            title="Refresh — reset the list to the latest data"
+            aria-label="Refresh and reset the list"
+          >
+            <span class="refresh-logo">POE</span>
+          </button>
         </div>
       </div>
     </div>

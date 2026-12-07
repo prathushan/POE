@@ -1,16 +1,18 @@
 
 <script>
-  let email = '';
-  let password = '';
+  let email = $state('');
+  let password = $state('');
+  let message = $state('');      // inline error / validation message
+  let submitting = $state(false);
 
   async function login() {
-    console.log('LOGIN DATA:', email, password); // 🔍 debug
-
+    message = '';
     if (!email || !password) {
-      alert('Please enter credentials');
+      message = 'Please enter both your username and password.';
       return;
     }
 
+    submitting = true;
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
@@ -24,12 +26,14 @@
         localStorage.setItem('admin', JSON.stringify(data.admin));
         window.location.href = '/admin/dashboard';
       } else {
-        alert(data.message);
+        message = data.message || 'Incorrect username or password.';
       }
 
     } catch (err) {
       console.error(err);
-      alert('Login failed');
+      message = 'Login failed. Please try again.';
+    } finally {
+      submitting = false;
     }
   }
 </script>
@@ -44,20 +48,27 @@
     <h2>Admin Portal</h2>
     <p class="auth-sub">Sign in to review and manage filings.</p>
 
-    <!-- 🔥 IMPORTANT: NO default value, user must type -->
     <input
       placeholder="Enter admin username"
       bind:value={email}
+      on:keydown={(e) => e.key === 'Enter' && login()}
+      on:input={() => (message = '')}
     />
 
     <input
       type="password"
       placeholder="Enter password"
       bind:value={password}
+      on:keydown={(e) => e.key === 'Enter' && login()}
+      on:input={() => (message = '')}
     />
 
-    <button class="btn-auth" on:click={login}>
-      SIGN IN
+    {#if message}
+      <p class="auth-error">{message}</p>
+    {/if}
+
+    <button class="btn-auth" on:click={login} disabled={submitting}>
+      {submitting ? 'SIGNING IN…' : 'SIGN IN'}
     </button>
 
     <!-- <p class="hint">Use: admin / admin123</p> -->
@@ -115,6 +126,13 @@
     border-radius: 6px;
   }
 
+  .auth-error {
+    color: #b3261e;
+    font-size: 13px;
+    margin: 0 0 15px;
+    text-align: left;
+  }
+
   .btn-auth {
     width: 100%;
     padding: 12px;
@@ -125,6 +143,7 @@
     font-weight: bold;
     cursor: pointer;
   }
+  .btn-auth:disabled { opacity: 0.6; cursor: default; }
 
   .hint {
     margin-top: 15px;

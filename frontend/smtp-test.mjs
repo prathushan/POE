@@ -1,49 +1,60 @@
-// Standalone SMTP test — same transport settings as src/lib/server/mail.js,
-// but runnable from plain `node` (no SvelteKit). Reads everything from env vars
-// so the password is never written into this file.
+// Standalone SMTP test — reads the SMTP_* values straight from frontend/.env
+// (so you don't have to export them, and special characters in the SES password
+// are handled correctly), then verifies auth and sends one test email.
 //
-// Usage (fill in the PW and a real inbox you can check):
-//   cd ~/Desktop/Poe-Project-new/frontend
-//   SMTP_HOST=smtp.office365.com SMTP_PORT=587 \
-//   SMTP_USER=contact@proxyopenexchange.org \
-//   SMTP_PASS='PASTE_PASSWORD_HERE' \
-//   SMTP_FROM=contact@proxyopenexchange.org \
-//   MAIL_TO='your-personal-inbox@example.com' \
-//   node smtp-test.mjs
+// Usage (from the frontend/ folder):
+//   node smtp-test.mjs                         → sends to success@simulator.amazonses.com
+//   node smtp-test.mjs contact@proxyopenexchange.org   → sends to a specific address
+//
+// In SES SANDBOX, the recipient must be a VERIFIED address (contact@proxyopenexchange.org
+// or the simulator). Anything else comes back "Email address is not verified".
 import nodemailer from 'nodemailer';
+import fs from 'fs';
 
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, MAIL_TO } = process.env;
+// --- read .env ---
+const envText = fs.readFileSync(new URL('./.env', import.meta.url), 'utf8');
+const env = {};
+for (const line of envText.split('\n')) {
+  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+  if (m && !line.trim().startsWith('#')) env[m[1]] = m[2];
+}
 
-if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !MAIL_TO) {
-  console.error('Missing env vars. Need SMTP_HOST, SMTP_USER, SMTP_PASS, and MAIL_TO.');
+const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_REPLY_TO } = env;
+const to = process.argv[2] || 'success@simulator.amazonses.com';
+
+if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+  console.error('Missing SMTP_HOST / SMTP_USER / SMTP_PASS in .env');
   process.exit(1);
 }
 
 const transporter = nodemailer.createTransport({
   host: SMTP_HOST,
   port: Number(SMTP_PORT) || 587,
-  secure: Number(SMTP_PORT) === 465, // 465 = implicit TLS; 587 = STARTTLS
+  secure: Number(SMTP_PORT) === 465,
   auth: { user: SMTP_USER, pass: SMTP_PASS },
 });
 
 try {
-  console.log(`Verifying connection to ${SMTP_HOST}:${SMTP_PORT || 587} as ${SMTP_USER} ...`);
+  console.log(`Host: ${SMTP_HOST}:${SMTP_PORT}  User: ${SMTP_USER}`);
+  console.log(`From: ${SMTP_FROM}   Reply-To: ${SMTP_REPLY_TO || '(none)'}   To: ${to}`);
+  console.log('Verifying credentials...');
   await transporter.verify();
-  console.log('✅ SMTP auth + connection OK. Sending test message...');
+  console.log('✅ Auth OK. Sending test message...');
   const info = await transporter.sendMail({
     from: SMTP_FROM || SMTP_USER,
-    to: MAIL_TO,
-    subject: 'POE SMTP test',
-    text: 'If you got this, POE SMTP sending works.',
+    to,
+    subject: 'POE AWS SES test',
+    text: 'If you can read this, POE email sending via AWS SES works.',
+    ...(SMTP_REPLY_TO ? { replyTo: SMTP_REPLY_TO } : {}),
   });
-  console.log('✅ SENT. messageId:', info.messageId);
-  console.log('response:', info.response);
-  console.log('accepted:', info.accepted, 'rejected:', info.rejected);
+  console.log('✅ SENT');
+  console.log('   messageId:', info.messageId);
+  console.log('   response :', info.response);
+  console.log('   accepted :', info.accepted, ' rejected:', info.rejected);
 } catch (e) {
   console.error('❌ FAILED');
-  console.error('message:', e.message);
-  if (e.code) console.error('code:', e.code);
-  if (e.responseCode) console.error('responseCode:', e.responseCode);
-  if (e.response) console.error('response:', e.response);
+  console.error('   message :', e.message);
+  if (e.responseCode) console.error('   code    :', e.responseCode);
+  if (e.response) console.error('   response:', e.response);
   process.exit(2);
 }

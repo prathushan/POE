@@ -17,9 +17,12 @@ export const GET = async ({ locals, url }) => {
     // imported proposals) so the owning org can still attach / update them.
     const org = user.org_name || '';
     const result = await pool.query(
-      `SELECT id, filer_user_id, filer_name, company_name, company_cik, proposal_topic, proposal_text,
-              to_char(meeting_date, 'YYYY-MM-DD') AS meeting_date, meeting_date_known, proxy_status, status,
-              pdf_filename, created_at, has_no_action, has_exempt_solicitation
+      `SELECT id, filer_user_id, filer_name, filer_cik, company_name, company_cik,
+              contact_name, contact_email, proposal_topic, proposal_text, subject,
+              to_char(meeting_date, 'YYYY-MM-DD') AS meeting_date, meeting_date_known,
+              to_char(date_submitted_to_company, 'YYYY-MM-DD') AS date_submitted_to_company,
+              proxy_status, proxy_preview_url, def14a_link, item_number, memo_submitter, status,
+              pdf_s3_key, pdf_filename, created_at, has_no_action, has_exempt_solicitation
          FROM filings
         WHERE filing_type = 'proposal'
           AND (
@@ -27,7 +30,7 @@ export const GET = async ({ locals, url }) => {
                 OR (filer_user_id IS NULL AND $2 <> '' AND LOWER(TRIM(filer_name)) = LOWER(TRIM($2)))
               )
           ${all ? '' : "AND LOWER(status) = 'approved'"}
-        ORDER BY company_name ASC`,
+        ORDER BY created_at DESC`,
       [user.id, org]
     );
     return json(result.rows);

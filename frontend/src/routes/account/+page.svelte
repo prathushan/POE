@@ -69,11 +69,12 @@
   let myProposals = $state([]);
   let publicFilings = $state([]);
   let loadedProposals = $state(false);
+  let loadingProposals = $state(false);
   let selectedProposal = $state(null);
   let detailOpen = $state(false);
   async function loadProposals() {
-    if (loadedProposals) return;
-    loadedProposals = true;
+    if (loadedProposals || loadingProposals) return;
+    loadingProposals = true;
     try {
       const [mine, pub] = await Promise.all([
         fetch("/api/filings/my-proposals?all=1").then((r) => r.json()),
@@ -82,6 +83,7 @@
       myProposals = Array.isArray(mine) ? mine : [];
       publicFilings = Array.isArray(pub) ? pub : [];
     } catch { myProposals = []; }
+    finally { loadingProposals = false; loadedProposals = true; }
   }
   $effect(() => { if (tab === "proposals") loadProposals(); });
   const detailExempt = (p) => publicFilings.find((x) => x.proposal_id === p.id && x.filing_type === "exempt_solicitation") ?? null;
@@ -207,8 +209,11 @@
     <div class="card">
       <h2>My Proposals</h2>
       <p class="card-note">Every proposal your organization has filed. Open one to attach documents or update its proxy status.</p>
-      {#if !loadedProposals}
-        <p class="phase-note">Loading…</p>
+      {#if loadingProposals || !loadedProposals}
+        <div class="mp-loading">
+          <span class="mp-spinner" aria-hidden="true"></span>
+          <span>Loading your proposals…</span>
+        </div>
       {:else if myProposals.length === 0}
         <p class="phase-note">You haven't filed any proposals yet.</p>
       {:else}
@@ -253,6 +258,10 @@
 
   .acc-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
   @media (min-width: 720px) { .acc-grid { grid-template-columns: 1fr 1fr; } .acc-grid section:last-child { grid-column: 1 / -1; } }
+
+  .mp-loading { display: flex; align-items: center; gap: 10px; padding: 24px 2px; color: var(--g4, #7a746a); font-size: 14px; }
+  .mp-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--g2, #d4cfc5); border-top-color: var(--blue, #27418a); border-radius: 50%; animation: mp-spin 0.7s linear infinite; }
+  @keyframes mp-spin { to { transform: rotate(360deg); } }
 
   .card { background: #fff; border: 1px solid var(--g2, #d4cfc5); border-radius: 8px; padding: 20px 22px; }
   .card-top { display: flex; align-items: center; justify-content: space-between; }

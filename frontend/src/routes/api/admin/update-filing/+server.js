@@ -28,6 +28,8 @@ export const POST = async ({ request }) => {
 // object, so every column is set from its current (possibly edited) value.
 // Nullify an empty meeting_date so the DATE cast doesn't fail.
 const meetingDate = data.meeting_date && String(data.meeting_date).trim() ? data.meeting_date : null;
+// Empty date → NULL so the DATE cast doesn't fail (same as meeting_date).
+const submittedToCompany = data.date_submitted_to_company && String(data.date_submitted_to_company).trim() ? data.date_submitted_to_company : null;
 await pool.query(
   `UPDATE filings SET
     memo_submitter = $1,
@@ -41,8 +43,9 @@ await pool.query(
     proposal_text = $9,
     meeting_date = $10,
     meeting_date_known = $11,
-    proxy_status = $12
-  WHERE id = $13`,
+    proxy_status = $12,
+    date_submitted_to_company = $13
+  WHERE id = $14`,
   [
     data.memo_submitter,
     data.company_name,
@@ -56,6 +59,7 @@ await pool.query(
     meetingDate,
     data.meeting_date_known ?? false,
     data.proxy_status || null,
+    submittedToCompany,
     data.id
   ]
 );

@@ -516,7 +516,12 @@
      field stays aligned across all proposals. */
   @media (max-width: 680px) {
     .table-scroll { border: 1px solid var(--g2, #d4cfc5); border-radius: 6px; }
-    .filing-table { min-width: 720px; }
+    /* Wider so each column has room for its header on a single line. */
+    .filing-table { min-width: 860px; }
+    /* Keep headers on one line (e.g. "Proposal Topic", "No-Action") — the table
+       scrolls sideways, so there's room. (.table-scroll prefix out-specifies the
+       base "white-space: normal" rule that comes later in the file.) */
+    .table-scroll .filing-table thead th { white-space: nowrap; }
   }
   .filing-table thead th {
     cursor: pointer; user-select: none;

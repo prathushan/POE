@@ -72,6 +72,11 @@
   let loadingProposals = $state(false);
   let selectedProposal = $state(null);
   let detailOpen = $state(false);
+  // Pagination for the My Proposals table (match the admin dashboard: 10 per page).
+  const MP_PAGE_SIZE = 10;
+  let mpPage = $state(1);
+  const mpTotalPages = $derived(Math.max(1, Math.ceil(myProposals.length / MP_PAGE_SIZE)));
+  const mpPageRows = $derived(myProposals.slice((mpPage - 1) * MP_PAGE_SIZE, mpPage * MP_PAGE_SIZE));
   async function loadProposals() {
     if (loadedProposals || loadingProposals) return;
     loadingProposals = true;
@@ -82,6 +87,7 @@
       ]);
       myProposals = Array.isArray(mine) ? mine : [];
       publicFilings = Array.isArray(pub) ? pub : [];
+      mpPage = 1;
     } catch { myProposals = []; }
     finally { loadingProposals = false; loadedProposals = true; }
   }
@@ -221,7 +227,7 @@
         <table class="mp-table">
           <thead><tr><th>Company</th><th>Topic</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
           <tbody>
-            {#each myProposals as p}
+            {#each mpPageRows as p}
               <tr>
                 <td class="mp-co">{p.company_name}</td>
                 <td>{p.proposal_topic ?? "—"}</td>
@@ -233,6 +239,13 @@
           </tbody>
         </table>
         </div>
+        {#if mpTotalPages > 1}
+          <div class="mp-pager">
+            <button class="mp-pg-btn" disabled={mpPage === 1} onclick={() => (mpPage = Math.max(1, mpPage - 1))}>← Prev</button>
+            <span class="mp-pg-info">Page {mpPage} of {mpTotalPages} · {myProposals.length} proposals</span>
+            <button class="mp-pg-btn" disabled={mpPage === mpTotalPages} onclick={() => (mpPage = Math.min(mpTotalPages, mpPage + 1))}>Next →</button>
+          </div>
+        {/if}
       {/if}
     </div>
     {#if selectedProposal}
@@ -262,6 +275,12 @@
   .mp-loading { display: flex; align-items: center; gap: 10px; padding: 24px 2px; color: var(--g4, #7a746a); font-size: 14px; }
   .mp-spinner { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid var(--g2, #d4cfc5); border-top-color: var(--blue, #27418a); border-radius: 50%; animation: mp-spin 0.7s linear infinite; }
   @keyframes mp-spin { to { transform: rotate(360deg); } }
+
+  .mp-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
+  .mp-pg-btn { background: #fff; border: 1px solid var(--g2, #d4cfc5); border-radius: 6px; padding: 6px 14px; font-size: 13px; color: var(--blue, #27418a); cursor: pointer; font-family: var(--sans, inherit); }
+  .mp-pg-btn:hover:not(:disabled) { background: var(--blue, #27418a); color: #fff; border-color: var(--blue, #27418a); }
+  .mp-pg-btn:disabled { opacity: 0.45; cursor: default; }
+  .mp-pg-info { font-size: 12px; color: var(--g4, #7a746a); white-space: nowrap; }
 
   .card { background: #fff; border: 1px solid var(--g2, #d4cfc5); border-radius: 8px; padding: 20px 22px; }
   .card-top { display: flex; align-items: center; justify-content: space-between; }

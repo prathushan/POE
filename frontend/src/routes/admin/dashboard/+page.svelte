@@ -3,6 +3,10 @@
   import { EXCLUSION_BASES, parseBases } from "$lib/exclusionBases.js";
   import { fmtDate, cleanFileName } from "$lib/formatDate.js";
   import { TOPICS } from "$lib/topics.js";
+  import { submittedDateError, submittedDateMax } from "$lib/validateDates.js";
+
+  // Today in YYYY-MM-DD for the "Submitted to Company" date picker's max.
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   // The old "+ Submit Exempt Solicitation" pill is hidden for now (A1): it pointed
   // at the legacy exempt-only submission. Awaiting client approval on the new flow.
@@ -515,6 +519,8 @@
   }
 
   async function saveEdit() {
+    const dErr = submittedDateError(selectedFiling?.date_submitted_to_company, selectedFiling?.meeting_date);
+    if (dErr) { alert(dErr); return; }
     const res = await fetch("/api/admin/update-filing", {
       method: "POST",
       headers: {
@@ -855,7 +861,7 @@
                     </select>
                   {:else}{#if pv.proposal_topic}<span class="topic-chip">{pv.proposal_topic}</span>{:else}-{/if}{/if}</div>
                   <div>Annual Meeting</div><div>{#if editMode}<span class="edit-meeting"><input type="date" class="edit-input" bind:value={pv.meeting_date} /><select class="edit-input" bind:value={pv.meeting_date_known}><option value={false}>Estimated</option><option value={true}>Known</option></select></span>{:else}{pv.meeting_date ? fmtDate(pv.meeting_date) : "-"} <span class="muted">{pv.meeting_date_known ? "Confirmed" : "Estimated"}</span>{/if}</div>
-                  <div>Submitted to Company</div><div>{#if editMode}<input type="date" class="edit-input" bind:value={pv.date_submitted_to_company} />{:else}{pv.date_submitted_to_company ? fmtDate(pv.date_submitted_to_company) : "-"}{/if}</div>
+                  <div>Submitted to Company</div><div>{#if editMode}<input type="date" max={submittedDateMax(pv.meeting_date, todayStr)} class="edit-input" bind:value={pv.date_submitted_to_company} />{:else}{pv.date_submitted_to_company ? fmtDate(pv.date_submitted_to_company) : "-"}{/if}</div>
                   <div>Proxy Preview</div><div>{#if pv.proxy_preview_interest}<span class="pp-interest">★ Interested</span>{:else}<span class="muted">Not interested</span>{/if}</div>
                 </div>
               </div>

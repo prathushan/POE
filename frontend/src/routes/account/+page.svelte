@@ -96,6 +96,25 @@
   const detailNoAction = (p) => publicFilings.find((x) => x.proposal_id === p.id && x.filing_type === "no_action") ?? null;
   function openProposal(p) { selectedProposal = p; detailOpen = true; }
 
+  // ─── Solicitations tab (standalone exempt solicitations — legacy Phase-1 records) ───
+  let mySolicitations = $state([]);
+  let loadedSolic = $state(false);
+  let loadingSolic = $state(false);
+  let msPage = $state(1);
+  const msTotalPages = $derived(Math.max(1, Math.ceil(mySolicitations.length / MP_PAGE_SIZE)));
+  const msPageRows = $derived(mySolicitations.slice((msPage - 1) * MP_PAGE_SIZE, msPage * MP_PAGE_SIZE));
+  async function loadSolicitations() {
+    if (loadedSolic || loadingSolic) return;
+    loadingSolic = true;
+    try {
+      const mine = await fetch("/api/filings/my-solicitations?all=1").then((r) => r.json());
+      mySolicitations = Array.isArray(mine) ? mine : [];
+      msPage = 1;
+    } catch { mySolicitations = []; }
+    finally { loadingSolic = false; loadedSolic = true; }
+  }
+  $effect(() => { if (tab === "solicitations") loadSolicitations(); });
+
   onMount(() => {
     const e = $page.url.searchParams.get("email");
     if (e === "confirmed") flash("Your contact email has been updated.", true);
@@ -121,8 +140,13 @@
   <div class="acc-tabs">
     <button class:active={tab === "account"} onclick={() => (tab = "account")}>Account</button>
     <button class:active={tab === "proposals"} onclick={() => (tab = "proposals")}>
-      My Proposals{#if a.filing_count} ({a.filing_count}){/if}
+      My Proposals{#if a.filing_count}<span class="tab-count">{a.filing_count}</span>{/if}
     </button>
+    {#if a.solicitation_count}
+      <button class:active={tab === "solicitations"} onclick={() => (tab = "solicitations")}>
+        Solicitations<span class="tab-count">{a.solicitation_count}</span>
+      </button>
+    {/if}
   </div>
 
   {#if tab === "account"}
@@ -210,7 +234,7 @@
       </section>
     </div>
 
-  {:else}
+  {:else if tab === "proposals"}
     <!-- ───────────── MY PROPOSALS TAB ───────────── -->
     <div class="card">
       <h2>My Proposals</h2>
@@ -248,9 +272,47 @@
         {/if}
       {/if}
     </div>
-    {#if selectedProposal}
-      <ProposalDetail bind:open={detailOpen} record={selectedProposal} exempt={detailExempt(selectedProposal)} noAction={detailNoAction(selectedProposal)} user={data.user} owned={true} />
-    {/if}
+  {:else}
+    <!-- ───────────── SOLICITATIONS TAB ───────────── -->
+    <div class="card">
+      <h2>Solicitations</h2>
+      <p class="card-note">Exempt solicitations your organization filed on their own (legacy records, not attached to a proposal). Open one to view its details.</p>
+      {#if loadingSolic || !loadedSolic}
+        <div class="mp-loading">
+          <span class="mp-spinner" aria-hidden="true"></span>
+          <span>Loading your solicitations…</span>
+        </div>
+      {:else if mySolicitations.length === 0}
+        <p class="phase-note">You haven't filed any standalone exempt solicitations.</p>
+      {:else}
+        <div class="mp-scroll">
+        <table class="mp-table">
+          <thead><tr><th>Company</th><th>Subject</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+          <tbody>
+            {#each msPageRows as s}
+              <tr>
+                <td class="mp-co">{s.memo_submitter || s.company_name || "—"}</td>
+                <td>{s.subject ?? "—"}</td>
+                <td><span class="badge {s.status === 'approved' ? 'ok' : s.status === 'rejected' ? 'rej' : 'pend'}">{s.status}</span></td>
+                <td class="nowrap">{s.created_at ? fmtDate(s.created_at) : "—"}</td>
+                <td class="nowrap"><button class="linkish" onclick={() => openProposal(s)}>Open</button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        </div>
+        {#if msTotalPages > 1}
+          <div class="mp-pager">
+            <button class="mp-pg-btn" disabled={msPage === 1} onclick={() => (msPage = Math.max(1, msPage - 1))}>← Prev</button>
+            <span class="mp-pg-info">Page {msPage} of {msTotalPages} · {mySolicitations.length} solicitations</span>
+            <button class="mp-pg-btn" disabled={msPage === msTotalPages} onclick={() => (msPage = Math.min(msTotalPages, msPage + 1))}>Next →</button>
+          </div>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+  {#if selectedProposal}
+    <ProposalDetail bind:open={detailOpen} record={selectedProposal} exempt={detailExempt(selectedProposal)} noAction={detailNoAction(selectedProposal)} user={data.user} owned={true} />
   {/if}
 </div>
 
@@ -268,6 +330,14 @@
   .acc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--g2, #d4cfc5); margin-bottom: 22px; }
   .acc-tabs button { background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; padding: 10px 16px; font-family: var(--mono, monospace); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--g4, #7a746a); }
   .acc-tabs button.active { color: var(--blue, #27418a); border-bottom-color: var(--blue, #27418a); }
+  /* Count pill after each tab label — consistent spacing + a subtle badge. */
+  .acc-tabs .tab-count {
+    margin-left: 6px; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    background: var(--g1, #eceae4); color: var(--g5, #4a453d);
+    font-size: 10px; font-weight: 700; line-height: 1; vertical-align: middle;
+  }
+  .acc-tabs button.active .tab-count { background: var(--blue, #27418a); color: #fff; }
 
   .acc-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
   @media (min-width: 720px) { .acc-grid { grid-template-columns: 1fr 1fr; } .acc-grid section:last-child { grid-column: 1 / -1; } }

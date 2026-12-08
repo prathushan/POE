@@ -1,9 +1,13 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
+import { submittedDateError } from '$lib/validateDates.js';
 
 export const POST = async ({ request }) => {
   try {
     const data = await request.json();
+
+    const dateErr = submittedDateError(data.date_submitted_to_company, data.meeting_date);
+    if (dateErr) return json({ message: dateErr }, { status: 400 });
 
     // await pool.query(
     //   `UPDATE filings SET

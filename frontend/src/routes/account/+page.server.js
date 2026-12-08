@@ -19,15 +19,21 @@ export const load = async ({ locals }) => {
 
     if (!u) throw redirect(302, '/login');
 
-    // Count the org's own proposals (same ownership rule as /api/filings/my-proposals).
+    // Both counts in one query (one DB round-trip) so the page loads faster.
+    // Proposals: same ownership rule as /api/filings/my-proposals (all statuses).
+    // Solicitations: standalone exempt-solicitation (legacy) records, excluding deleted.
     const org = u.org_name || '';
-    const filingCount = (await pool.query(
-      `SELECT COUNT(*)::int AS n FROM filings
-        WHERE filing_type = 'proposal'
-          AND ( filer_user_id = $1
-                OR (filer_user_id IS NULL AND $2 <> '' AND LOWER(TRIM(filer_name)) = LOWER(TRIM($2))) )`,
+    const counts = (await pool.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE filing_type = 'proposal')::int AS proposal_count,
+         COUNT(*) FILTER (WHERE filing_type = 'exempt_solicitation' AND proposal_id IS NULL AND LOWER(status) <> 'deleted')::int AS solicitation_count
+       FROM filings
+       WHERE ( filer_user_id = $1
+               OR (filer_user_id IS NULL AND $2 <> '' AND LOWER(TRIM(filer_name)) = LOWER(TRIM($2))) )`,
       [u.id, org]
-    )).rows[0].n;
+    )).rows[0];
+    const filingCount = counts.proposal_count;
+    const solicitationCount = counts.solicitation_count;
 
     const email = u.email || '';
     const emailDomain = email.includes('@') ? email.split('@').pop() : '';
@@ -43,6 +49,7 @@ export const load = async ({ locals }) => {
         verified: u.verified,
         created_at: u.created_at,
         filing_count: filingCount,
+        solicitation_count: solicitationCount,
         notify_approval: u.notify_approval,
         notify_proxy_reminder: u.notify_proxy_reminder,
         notify_attachment_removed: u.notify_attachment_removed,

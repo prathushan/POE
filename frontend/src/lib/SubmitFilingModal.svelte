@@ -1,6 +1,13 @@
 <script>
   import { EXCLUSION_BASES } from "$lib/exclusionBases.js";
   import { fmtDate } from "$lib/formatDate.js";
+  import { submittedDateError, submittedDateMax } from "$lib/validateDates.js";
+
+  // Today in YYYY-MM-DD for the date picker's max (blocks future dates natively).
+  const todayStr = new Date().toISOString().slice(0, 10);
+  // "Date Submitted to Company" can't be in the future OR after the meeting, so the
+  // picker's ceiling is whichever is earlier — today, or a past meeting date.
+  const submittedMax = $derived(submittedDateMax(meeting_date, todayStr));
 
   let { open = $bindable(false), user = null, initialMode = "", lockedProposal = null } = $props();
 
@@ -61,7 +68,8 @@
   }
   let proposal_text = $state("");
   let proxy_status = $state("");
-  let date_submitted_to_company = $state("");
+  let date_submitted_to_company = $state("");   // canonical yyyy-mm-dd
+  let submittedInput = $state("");              // what the user sees: mm/dd/yyyy
 
   // ── Company typeahead (New Proposal) ──
   // Match ignoring spaces/punctuation so "PaloAlto" finds "Palo Alto Networks, Inc."
@@ -314,13 +322,14 @@
     meeting_date_known = !!p.meeting_date_known;
     proxy_status = p.proxy_status ?? "";
     date_submitted_to_company = p.date_submitted_to_company ? String(p.date_submitted_to_company).slice(0, 10) : "";
+    submittedInput = isoToMdy(date_submitted_to_company);
     primary_file = null; // keep existing PDF unless they upload a new one
     proposalDdOpen = false; // close the search dropdown after picking
   }
 
   function resetFields() {
     company_name = registrant_cik = proposal_topic = proposal_topic_other = "";
-    meeting_date = ""; meetingDateInput = ""; meeting_date_known = false; proposal_text = ""; proxy_status = ""; date_submitted_to_company = "";
+    meeting_date = ""; meetingDateInput = ""; meeting_date_known = false; proposal_text = ""; proxy_status = ""; date_submitted_to_company = ""; submittedInput = "";
     parent_proposal_id = ""; proposalSearch = ""; edit_id = ""; proposalDdOpen = false;
     exclusion_bases = []; notice_date = ""; noticeDateInput = ""; basisDdOpen = false;
     def14a_link = ""; item_number = ""; voluntary_5m = false; exempt_agm_date = ""; exemptAgmInput = ""; exempt_agm_known = true;
@@ -406,6 +415,7 @@
     formError = "";
     if (!user) { showError("Please sign in first."); return; }
     if (!certify) { showError("Please tick the certification box."); return; }
+    { const e = submittedDateError(date_submitted_to_company, meeting_date); if (e) { showError(e); return; } }
 
     const fd = new FormData();
     fd.append("mode", mode);
@@ -734,7 +744,10 @@
 
               <div class="form-row">
                 <label>Date Submitted to Company <span class="optional">(Optional)</span></label>
-                <input type="date" bind:value={date_submitted_to_company} />
+                {@render dateField(submittedInput, date_submitted_to_company,
+                  (v) => { submittedInput = formatMdy(v); date_submitted_to_company = mdyToIso(submittedInput); },
+                  (iso) => { date_submitted_to_company = iso; submittedInput = isoToMdy(iso); },
+                  submittedMax)}
                 <div class="helper">The date you submitted this proposal to the company, if known.</div>
               </div>
 
@@ -992,11 +1005,11 @@
   </div>
 {/if}
 
-{#snippet dateField(displayValue, isoValue, setFromText, setFromNative)}
+{#snippet dateField(displayValue, isoValue, setFromText, setFromNative, maxAttr)}
   <div class="date-field">
     <input type="text" inputmode="numeric" placeholder="mm/dd/yyyy" maxlength="10" readonly
            value={displayValue} oninput={(e) => setFromText(e.target.value)} onclick={openDatePicker} style="cursor:pointer" />
-    <input type="date" class="date-native" tabindex="-1" aria-hidden="true"
+    <input type="date" class="date-native" tabindex="-1" aria-hidden="true" max={maxAttr}
            value={isoValue} onchange={(e) => setFromNative(e.target.value)} />
     <button type="button" class="date-btn" onclick={openDatePicker} aria-label="Open calendar">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>

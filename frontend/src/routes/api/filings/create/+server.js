@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 import { sendMail } from '$lib/server/mail';
+import { submittedDateError } from '$lib/validateDates.js';
 import { env } from '$env/dynamic/private';
 import fs from 'fs';
 import path from 'path';
@@ -56,6 +57,8 @@ export const POST = async ({ request, locals }) => {
       if (!company_name || !registrant_cik || !proposal_topic || !primary || primary.size === 0) {
         return json({ message: 'Missing required proposal fields or supporting PDF' }, { status: 400 });
       }
+      const dateErr = submittedDateError(date_submitted_to_company, meeting_date);
+      if (dateErr) return json({ message: dateErr }, { status: 400 });
       const pdf = await saveFile(primary);
 
       await pool.query(

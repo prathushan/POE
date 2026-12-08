@@ -120,7 +120,7 @@
           {#if userMenuOpen}
             <div class="user-menu-backdrop" onclick={() => (userMenuOpen = false)} role="presentation"></div>
             <div class="user-menu-dropdown" role="menu">
-              <a href="/account" role="menuitem" onclick={() => (userMenuOpen = false)}>Account Settings</a>
+              <a href="/account" role="menuitem" data-sveltekit-preload-data="hover" onclick={() => (userMenuOpen = false)}>Account Settings</a>
               <button type="button" class="user-menu-logout" role="menuitem" onclick={logout}>Logout</button>
             </div>
           {/if}

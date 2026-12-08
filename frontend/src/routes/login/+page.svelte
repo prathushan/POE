@@ -72,8 +72,6 @@ async function login() {
 
       message = 'Login successful! Redirecting...';
 
-      // Signing in as a filer ends any admin session (mutually exclusive).
-      try { localStorage.removeItem('admin'); } catch {}
       // After login, land on the public home page (not the account page).
       window.location.href = '/';
  

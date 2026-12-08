@@ -47,8 +47,6 @@
     const data = await res.json();
 
     if (data.success) {
-      // Signing up as a filer ends any admin session (mutually exclusive).
-      try { localStorage.removeItem('admin'); } catch {}
       // ✅ Save user
       localStorage.setItem('user', JSON.stringify({
         email,

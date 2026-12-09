@@ -73,6 +73,14 @@
     if (typeof document === "undefined") return;
     document.querySelectorAll(".date-native").forEach((i) => i.blur());
   }
+  // Lock the page behind the modal so it can't scroll (otherwise the background
+  // scrolls instead of the modal and the Submit/Cancel buttons are unreachable).
+  $effect(() => {
+    if (typeof document === "undefined" || !open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  });
   let proposal_text = $state("");
   let proxy_status = $state("");
   let date_submitted_to_company = $state("");   // canonical yyyy-mm-dd
@@ -1087,7 +1095,12 @@
      .btn-cancel/.btn-primary/.file-upload-zone/.checkbox-row/.date-kind/
      .proposal-selector/.proposal-dropdown/.inherited-field) come from app.css
      so they match the design system exactly. Only the extras live here. */
-  .submit-modal { max-width: 820px; }
+  /* Fit the modal to the viewport and scroll INSIDE it (header stays, body scrolls)
+     so the Submit/Cancel buttons are always reachable and the page behind it never
+     scrolls. The overlay padding is 30px top+bottom = 60px. */
+  .submit-modal { max-width: 820px; max-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+  .submit-modal :global(.modal-header) { flex: 0 0 auto; }
+  .submit-modal :global(.modal-body) { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   /* No divider line above the footer buttons (client preference) */
   /* Keep the footer buttons clickable above any open dropdown's full-screen backdrop
      (.ms-backdrop z-index:40) so Submit fires on the FIRST click, not the second.

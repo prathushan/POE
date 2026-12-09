@@ -1010,7 +1010,8 @@
     <input type="text" inputmode="numeric" placeholder="mm/dd/yyyy" maxlength="10" readonly
            value={displayValue} oninput={(e) => setFromText(e.target.value)} onclick={openDatePicker} style="cursor:pointer" />
     <input type="date" class="date-native" aria-label="Choose date" max={maxAttr}
-           value={isoValue} onchange={(e) => setFromNative(e.target.value)} />
+           value={isoValue} onchange={(e) => setFromNative(e.target.value)}
+           onclick={(e) => { try { e.currentTarget.showPicker(); } catch {} }} />
     <button type="button" class="date-btn" onclick={openDatePicker} aria-label="Open calendar">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
     </button>

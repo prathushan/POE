@@ -756,7 +756,7 @@
                 <label class="file-upload-zone {primary_file ? 'has-file' : ''}">
                   <div class="upload-icon">📄</div>
                   <p>{primary_file ? primary_file.name : (mode === "edit" ? "Upload a new PDF to replace the current one" : "Click or drag to upload the full resolution (PDF)")}</p>
-                  <input type="file" accept="application/pdf" onchange={(e) => (primary_file = e.target.files[0])} />
+                  <input type="file" accept="application/pdf,.pdf" onchange={(e) => (primary_file = e.target.files[0])} />
                 </label>
                 <div class="helper">{#if mode === "edit"}Leave empty to keep the PDF already on file. Uploading a new one replaces it.{:else}Upload the complete shareholder resolution document. This is the primary filing record on POE.{/if}</div>
               </div>
@@ -814,7 +814,7 @@
                 <label class="file-upload-zone {primary_file ? 'has-file' : ''}">
                   <div class="upload-icon">📄</div>
                   <p>{primary_file ? primary_file.name : "Upload the company's exclusion letter"}</p>
-                  <input type="file" accept="application/pdf" onchange={(e) => (primary_file = e.target.files[0])} />
+                  <input type="file" accept="application/pdf,.pdf" onchange={(e) => (primary_file = e.target.files[0])} />
                 </label>
               </div>
 
@@ -823,7 +823,7 @@
                 <label class="file-upload-zone {second_file ? 'has-file' : ''}">
                   <div class="upload-icon">📄</div>
                   <p>{second_file ? second_file.name : "Upload the proponent's response document"}</p>
-                  <input type="file" accept="application/pdf" onchange={(e) => (second_file = e.target.files[0])} />
+                  <input type="file" accept="application/pdf,.pdf" onchange={(e) => (second_file = e.target.files[0])} />
                 </label>
               </div>
             </div>
@@ -872,7 +872,7 @@
                 <label class="file-upload-zone {primary_file ? 'has-file' : ''}">
                   <div class="upload-icon">📄</div>
                   <p>{primary_file ? primary_file.name : "Upload your exempt solicitation document"}</p>
-                  <input type="file" accept="application/pdf" onchange={(e) => (primary_file = e.target.files[0])} />
+                  <input type="file" accept="application/pdf,.pdf" onchange={(e) => (primary_file = e.target.files[0])} />
                 </label>
               </div>
             </div>
@@ -909,7 +909,7 @@
                 <label class="file-upload-zone {primary_file ? 'has-file' : ''}">
                   <div class="upload-icon">📄</div>
                   <p>{primary_file ? primary_file.name : "Upload the proxy memo (PDF)"}</p>
-                  <input type="file" accept="application/pdf" onchange={(e) => (primary_file = e.target.files[0])} />
+                  <input type="file" accept="application/pdf,.pdf" onchange={(e) => (primary_file = e.target.files[0])} />
                 </label>
               </div>
               <label class="checkbox-row">
@@ -1009,7 +1009,7 @@
   <div class="date-field">
     <input type="text" inputmode="numeric" placeholder="mm/dd/yyyy" maxlength="10" readonly
            value={displayValue} oninput={(e) => setFromText(e.target.value)} onclick={openDatePicker} style="cursor:pointer" />
-    <input type="date" class="date-native" tabindex="-1" aria-hidden="true" max={maxAttr}
+    <input type="date" class="date-native" aria-label="Choose date" max={maxAttr}
            value={isoValue} onchange={(e) => setFromNative(e.target.value)} />
     <button type="button" class="date-btn" onclick={openDatePicker} aria-label="Open calendar">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -1126,14 +1126,16 @@
   /* mm/dd/yyyy text field + calendar-picker button */
   .date-field { position: relative; display: block; }
   .date-field > input[type="text"] { width: 100%; padding-right: 42px; }
-  /* Tiny anchor on the LEFT edge so the native picker drops down INSIDE the modal
-     (anchoring it to the right edge made the picker spill outside the popup). */
+  /* The native date input covers the whole field and is tappable (opacity 0 over
+     the styled mm/dd/yyyy text). On iOS/iPad a tap opens the native date picker
+     directly — not relying on showPicker(), which is unreliable there. On desktop
+     the calendar button (above it) still calls showPicker(). */
   .date-field .date-native {
-    position: absolute; left: 10px; bottom: 4px; width: 1px; height: 1px;
-    opacity: 0; border: 0; padding: 0; margin: 0; pointer-events: none;
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; border: 0; padding: 0; margin: 0; cursor: pointer; z-index: 1;
   }
   .date-field .date-btn {
-    position: absolute; right: 1px; top: 1px; bottom: 1px; width: 36px;
+    position: absolute; right: 1px; top: 1px; bottom: 1px; width: 36px; z-index: 2;
     display: flex; align-items: center; justify-content: center;
     background: transparent; border: none; border-left: 1px solid var(--g1);
     color: var(--g4); cursor: pointer; border-radius: 0 4px 4px 0;

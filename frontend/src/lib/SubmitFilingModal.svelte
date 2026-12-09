@@ -66,6 +66,13 @@
     if (!native) return;
     try { native.showPicker(); } catch { native.focus(); }
   }
+  // A native date picker doesn't follow the page when the modal scrolls, so it
+  // ends up floating detached. Close any open picker (blur the date inputs) on
+  // scroll so it never drifts away from its field.
+  function closeDatePickerOnScroll() {
+    if (typeof document === "undefined") return;
+    document.querySelectorAll(".date-native").forEach((i) => i.blur());
+  }
   let proposal_text = $state("");
   let proxy_status = $state("");
   let date_submitted_to_company = $state("");   // canonical yyyy-mm-dd
@@ -552,14 +559,14 @@
 }} />
 
 {#if open}
-  <div class="modal-overlay active" onclick={requestClose} role="presentation">
-    <div class="modal submit-modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+  <div class="modal-overlay active" onclick={requestClose} onscroll={closeDatePickerOnScroll} role="presentation">
+    <div class="modal submit-modal" onclick={(e) => e.stopPropagation()} onscroll={closeDatePickerOnScroll} role="dialog" aria-modal="true">
       <div class="modal-header">
         <h3>{titles[mode]}</h3>
         <button class="modal-close" onclick={requestClose} aria-label="Close">×</button>
       </div>
 
-      <div class="modal-body">
+      <div class="modal-body" onscroll={closeDatePickerOnScroll}>
         {#if formError}
           <div class="form-error" role="alert">
             <span class="fe-icon">!</span>

@@ -35,10 +35,28 @@ async function sendResetEmail(email, resetUrl) {
       `We received a request to reset your Proxy Open Exchange password.\n\n` +
       `Reset your password using the link below (valid for 1 hour):\n${resetUrl}\n\n` +
       `If you didn't request this, you can safely ignore this email.`,
-    html:
-      `<p>We received a request to reset your <strong>Proxy Open Exchange</strong> password.</p>` +
-      `<p><a href="${resetUrl}">Click here to reset your password</a> (link valid for 1 hour).</p>` +
-      `<p style="color:#666;font-size:13px">If you didn't request this, you can safely ignore this email.</p>`,
+    html: `
+  <div style="background:#f4f1ea;padding:28px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2b2f36">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto">
+      <tr><td style="background:#1a3a5c;padding:22px 28px;border-radius:8px 8px 0 0">
+        <div style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:.01em">Proxy Open Exchange</div>
+        <div style="color:#c9a84c;font-size:11px;letter-spacing:.14em;margin-top:5px">PASSWORD RESET</div>
+      </td></tr>
+      <tr><td style="background:#ffffff;padding:28px;border:1px solid #e6e1d6;border-top:none;border-radius:0 0 8px 8px">
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.55">We received a request to reset the password for your Proxy Open Exchange account.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 10px">
+          <tr><td style="background:#1a3a5c;border-radius:6px">
+            <a href="${resetUrl}" style="display:inline-block;padding:11px 24px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none">Reset your password &rarr;</a>
+          </td></tr>
+        </table>
+        <p style="margin:12px 0 0;font-size:13px;color:#6b7280;line-height:1.5">This link is valid for <strong>1 hour</strong>. If the button doesn't work, copy and paste this link into your browser:<br><a href="${resetUrl}" style="color:#1a3a5c;word-break:break-all">${resetUrl}</a></p>
+        <p style="margin:16px 0 0;font-size:13px;color:#6b7280;line-height:1.5">If you didn't request this, you can safely ignore this email — your password won't change.</p>
+      </td></tr>
+      <tr><td style="padding:16px 28px;font-size:12px;color:#9aa0a8;text-align:center;line-height:1.5">
+        This is an automated message from Proxy Open Exchange. Please do not reply to this email.
+      </td></tr>
+    </table>
+  </div>`,
   });
   return { sent: true };
 }

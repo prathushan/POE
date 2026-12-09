@@ -40,12 +40,31 @@ export const POST = async ({ request, url }) => {
           `Filing: ${label}${row.filer_name ? ` (filer: ${row.filer_name})` : ''}\n` +
           `Link: ${filingUrl}\n\n` +
           `Their message:\n${trimmed}\n`,
-        html:
-          `<p>Someone reported an issue with a filing on Proxy Open Exchange.</p>` +
-          `<p><strong>Filing:</strong> ${esc(label)}${row.filer_name ? ` (filer: ${esc(row.filer_name)})` : ''}<br>` +
-          `<strong>Link:</strong> <a href="${esc(filingUrl)}">${esc(filingUrl)}</a></p>` +
-          `<p><strong>Their message:</strong></p>` +
-          `<blockquote style="margin:0;padding:10px 14px;border-left:4px solid #c9a84c;background:#faf7f0;white-space:pre-wrap">${esc(trimmed)}</blockquote>`,
+        html: `
+  <div style="background:#f4f1ea;padding:28px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2b2f36">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto">
+      <tr><td style="background:#1a3a5c;padding:22px 28px;border-radius:8px 8px 0 0">
+        <div style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:.01em">Proxy Open Exchange</div>
+        <div style="color:#c9a84c;font-size:11px;letter-spacing:.14em;margin-top:5px">ISSUE REPORTED</div>
+      </td></tr>
+      <tr><td style="background:#ffffff;padding:28px;border:1px solid #e6e1d6;border-top:none;border-radius:0 0 8px 8px">
+        <p style="margin:0 0 6px;font-size:15px;line-height:1.55">Someone reported an issue with a filing on Proxy Open Exchange:</p>
+        <p style="margin:0 0 18px;font-size:13px;color:#6b7280;font-weight:600;letter-spacing:.01em">${esc(label)}${row.filer_name ? ` &middot; filer: ${esc(row.filer_name)}` : ''}</p>
+        <p style="margin:0 0 8px;font-size:13px;color:#6b7280;font-weight:600">Their message:</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="background:#faf7f0;border-left:4px solid #c9a84c;padding:16px 18px;border-radius:4px;font-size:15px;line-height:1.6;color:#2b2f36;white-space:pre-wrap">${esc(trimmed)}</td></tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 6px">
+          <tr><td style="background:#1a3a5c;border-radius:6px">
+            <a href="${esc(filingUrl)}" style="display:inline-block;padding:11px 24px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none">View the filing &rarr;</a>
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td style="padding:16px 28px;font-size:12px;color:#9aa0a8;text-align:center;line-height:1.5">
+        This is an automated message from Proxy Open Exchange. Please do not reply to this email.
+      </td></tr>
+    </table>
+  </div>`,
       });
       sent = !!result?.sent;
     } catch (mailErr) {

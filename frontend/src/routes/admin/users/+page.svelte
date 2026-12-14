@@ -18,7 +18,6 @@
   // Edit popup state
   let editUser = $state(null); // the account open in the Edit dialog
   let editCik = $state("");    // CIK input value in the dialog
-  let cikEditing = $state(false); // CIK shown read-only (false) vs. editable (true)
   let busy = $state(false);    // an action is in flight
 
   let toastTimer;
@@ -89,10 +88,8 @@
   };
   const plural = (n, one, many) => `${n ?? 0} ${(n === 1 ? one : many)}`;
 
-  function openEdit(u) { editUser = u; editCik = u.cik || ""; cikEditing = false; }
-  function closeEdit() { if (!busy) { editUser = null; editCik = ""; cikEditing = false; } }
-  function startCikEdit() { editCik = editUser?.cik || ""; cikEditing = true; }
-  function cancelCikEdit() { cikEditing = false; editCik = editUser?.cik || ""; }
+  function openEdit(u) { editUser = u; editCik = u.cik || ""; }
+  function closeEdit() { if (!busy) { editUser = null; editCik = ""; } }
 
   // Re-point editUser at the freshly loaded row so the dialog reflects saved state.
   function syncEdit() {
@@ -114,7 +111,6 @@
         await load(true);
         syncEdit();
         editCik = editUser?.cik || "";
-        cikEditing = false;
         flash(data.unchanged ? "CIK unchanged." : "CIK updated.");
       } else {
         flash(data.message || "Update failed.");
@@ -240,7 +236,6 @@
               <td class="change">
                 {#if u.cik_updated_at}
                   <div>{u.cik_updated_at}</div>
-                  {#if u.cik_updated_by}<div class="sub-line">by {u.cik_updated_by}</div>{/if}
                 {:else}<span class="dash">—</span>{/if}
               </td>
               <td class="center">
@@ -294,25 +289,14 @@
 
             <dt>Organization CIK</dt>
             <dd>
-              {#if cikEditing}
-                <div class="cik-row">
-                  <input id="edit-cik" class="edit-input" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
-                  <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy}>Save</button>
-                  <button class="btn btn-ghost btn-sm" on:click={cancelCikEdit} disabled={busy}>Cancel</button>
-                </div>
-                <div class="field-foot">
-                  <span class="field-help">Sets the default CIK for this filer's future submissions. Past filings keep their value.</span>
-                  {#if editCik.trim()}<a class="edgar-link" href={edgar(editCik)} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}
-                </div>
-              {:else}
-                <div class="cik-display">
-                  <span class="cik-val">{editUser.cik || "—"}</span>
-                  <button class="inline-edit" title="Edit CIK" aria-label="Edit CIK" on:click={startCikEdit}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  </button>
-                  {#if editUser.cik}<a class="edgar-link" href={edgar(editUser.cik)} target="_blank" rel="noopener">SEC EDGAR →</a>{/if}
-                </div>
-              {/if}
+              <div class="cik-row">
+                <input id="edit-cik" class="edit-input" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
+                <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy || (editCik || '') === (editUser.cik || '')}>Save</button>
+              </div>
+              <div class="field-foot">
+                <span class="field-help">Sets the default CIK for this filer's future submissions. Past filings keep their value.</span>
+                {#if editCik.trim()}<a class="edgar-link" href={edgar(editCik)} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}
+              </div>
             </dd>
 
             <dt>Email domain</dt>
@@ -518,7 +502,7 @@
   }
   .modal-head {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 16px 22px; flex: 0 0 auto;
+    padding: 13px 22px; flex: 0 0 auto;
     background: var(--blue, #27418a); border-bottom: 3px solid var(--gold, #c9a84c);
   }
   .modal-head h3 { margin: 0; font-size: 18px; font-weight: 700; color: #fff; line-height: 1.3; letter-spacing: -0.01em; }
@@ -538,12 +522,12 @@
   .modal-body::-webkit-scrollbar-thumb { background: #dcd6ca; border-radius: 8px; border: 2px solid #fff; }
   .modal-body::-webkit-scrollbar-thumb:hover { background: #cbc4b4; }
 
-  .sec { padding: 16px 0; border-top: 1px solid #f0ece2; }
+  .sec { padding: 11px 0; border-top: 1px solid #f0ece2; }
   .sec:first-child { border-top: none; }
   .sec-title { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--blue, #27418a); }
   .sec-note { font-size: 12px; color: var(--g4, #7a746a); margin-top: 3px; line-height: 1.5; }
 
-  .kv { display: grid; grid-template-columns: 128px 1fr; gap: 12px 16px; margin: 12px 0 0; align-items: start; }
+  .kv { display: grid; grid-template-columns: 128px 1fr; gap: 9px 16px; margin: 9px 0 0; align-items: start; }
   .kv dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: #7a8699; padding-top: 3px; }
   .kv dd { margin: 0; font-size: 13.5px; color: var(--ink, #2b2f36); word-break: break-word; }
   .kv dd.strong { font-weight: 600; }
@@ -555,7 +539,7 @@
     border: 1px solid var(--g2, #d4cfc5); border-radius: 7px; background: #fff; color: var(--ink, #2b2f36);
   }
   .edit-input:focus { outline: none; border-color: var(--blue, #27418a); box-shadow: 0 0 0 3px rgba(39,65,138,0.08); }
-  .field-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 7px; }
+  .field-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 5px; }
   .field-help { display: block; font-size: 12px; color: var(--g4, #7a746a); line-height: 1.5; margin-top: 7px; }
 
   .status-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -567,13 +551,6 @@
   .status-ind.pending { color: #92610a; }
   .status-ind.pending::before { background: #d9a441; }
 
-  .cik-display { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .cik-display .cik-val { font-family: var(--mono, monospace); font-size: 14px; letter-spacing: 0.02em; }
-  .inline-edit {
-    display: inline-grid; place-items: center; width: 26px; height: 26px;
-    border: 1px solid var(--g2, #d4cfc5); border-radius: 6px; background: #fff; color: var(--blue, #27418a); cursor: pointer;
-  }
-  .inline-edit:hover { background: var(--blue, #27418a); color: #fff; border-color: var(--blue, #27418a); }
 
   .info-note {
     margin: 10px 0 0; padding: 9px 12px; font-size: 12px; line-height: 1.55;
@@ -595,7 +572,7 @@
   .review-item b { font-family: var(--mono, monospace); }
   .review-actions { display: flex; gap: 8px; margin-top: 3px; }
 
-  .modal-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; background: var(--paper-warm, #faf7f0); border-top: 1px solid #efe9dc; }
+  .modal-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 11px 22px; background: var(--paper-warm, #faf7f0); border-top: 1px solid #efe9dc; }
 
   .admin-toast {
     position: fixed; top: 18px; right: 18px; z-index: 10001;

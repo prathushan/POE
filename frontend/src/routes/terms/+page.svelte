@@ -105,7 +105,19 @@
   </section>
 
   <section>
-    <h2>12. Contact</h2>
+    <h2>12. Newsletter and Email Communications</h2>
+    <p>
+      If you opt in to POE Weekly — our Friday digest of new shareholder proposals, no-action
+      requests and exclusion decisions — your email address (and, for account holders, your name
+      and organization) is sent to and stored by <strong>Mailchimp</strong> (Intuit Mailchimp),
+      the email service provider we use to manage subscriptions and send the newsletter. You can
+      unsubscribe at any time using the link in every email, or, if you have an account, from your
+      Account Settings. Opting in is never required to create an account or submit a filing.
+    </p>
+  </section>
+
+  <section>
+    <h2>13. Contact</h2>
     <p>
       For questions, contact: <a href="mailto:contact@proxyopenexchange.org">contact@proxyopenexchange.org</a>
     </p>

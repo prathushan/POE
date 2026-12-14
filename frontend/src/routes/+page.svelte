@@ -3,6 +3,7 @@
   import { goto, pushState } from "$app/navigation";
   import { page } from "$app/state";
   import ProposalDetail from "$lib/ProposalDetail.svelte";
+  import NewsletterSignup from "$lib/NewsletterSignup.svelte";
   import { fmtDate } from "$lib/formatDate.js";
   import linkIcon from "$lib/assets/link-icon.png";
   import linkedinLogo from "$lib/assets/linkedin-logo.png";
@@ -407,6 +408,13 @@
             <span class="refresh-logo">POE</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <div class="sidebar-card">
+      <div class="sidebar-card-header">Newsletter</div>
+      <div class="sidebar-card-body">
+        <NewsletterSignup variant="sidebar" />
       </div>
     </div>
 

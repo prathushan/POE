@@ -65,6 +65,75 @@
     }, { closeOnOk: false });
   }
 
+  // POE Weekly newsletter — self-serve subscribe/unsubscribe. Seeded from the
+  // stored flag, then confirmed against Mailchimp's live status on mount (so an
+  // unsubscribe via an email link is reflected here too).
+  let newsletter = $state(false);
+  let newsletterBusy = $state(false);
+  let nlModal = $state(null);        // "subscribed" | "unsub" | null
+  let unsubReason = $state("");      // optional reason captured on the way out
+  let nlError = $state("");          // shown inside the modal when an action fails
+
+  // Clicking the checkbox: ticking subscribes right away and shows a welcome;
+  // unticking is intercepted — we keep them subscribed and open a "before you go"
+  // modal that only unsubscribes if they confirm.
+  async function toggleNewsletter(e) {
+    const want = e.target.checked;
+    if (!want) {
+      // Don't leave yet — revert the box and ask first.
+      e.target.checked = true;
+      unsubReason = "";
+      nlError = "";
+      nlModal = "unsub";
+      return;
+    }
+    newsletterBusy = true;
+    try {
+      const res = await fetch("/api/account/newsletter", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscribe: true }),
+      });
+      const d = await res.json();
+      if (res.ok && d.subscribed) {
+        newsletter = true;
+        nlModal = "subscribed";
+      } else {
+        newsletter = false;
+        e.target.checked = false;
+        flash(d.message || "Could not subscribe. Please try again.", false);
+      }
+    } catch {
+      newsletter = false;
+      e.target.checked = false;
+      flash("Something went wrong. Please try again.", false);
+    } finally { newsletterBusy = false; }
+  }
+
+  function keepSubscribed() { nlModal = null; nlError = ""; newsletter = true; }
+
+  async function confirmUnsub() {
+    nlError = "";
+    newsletterBusy = true;
+    try {
+      const res = await fetch("/api/account/newsletter", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscribe: false, reason: unsubReason || null }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        newsletter = false;
+        nlModal = null;
+        flash("You’ve been unsubscribed from POE Weekly. You can re-subscribe here any time.");
+      } else if (res.status === 401) {
+        nlError = "Your session has expired. Please sign in again, then try once more.";
+      } else {
+        nlError = d.message || "Couldn’t update your subscription just now. Please try again.";
+      }
+    } catch {
+      nlError = "Couldn’t reach the server. Check your connection and try again.";
+    } finally { newsletterBusy = false; }
+  }
+
   // ─── My Proposals tab ───
   let myProposals = $state([]);
   let publicFilings = $state([]);
@@ -120,6 +189,14 @@
     if (e === "confirmed") flash("Your contact email has been updated.", true);
     else if (e === "invalid") flash("That email confirmation link is invalid or has expired.", false);
     else if (e === "taken") flash("That email is now registered to another account — your email was not changed.", false);
+
+    // Seed the newsletter toggle from the stored flag, then confirm the live
+    // Mailchimp status so the switch always reflects the real subscription.
+    newsletter = !!a.newsletter_opt_in;
+    fetch("/api/account/newsletter")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) newsletter = !!d.subscribed; })
+      .catch(() => {});
   });
 </script>
 
@@ -215,7 +292,7 @@
       <section class="card">
         <h2>Account</h2>
         <dl class="kv">
-          <dt>Status</dt><dd>{#if a.verified}<span class="badge ok">Verified</span>{:else}<span class="badge pend">Pending</span>{/if}</dd>
+          <dt>Status</dt><dd>{#if a.verified}<span class="badge ok">Verified</span>{:else}<span class="badge pend">Not verified</span>{/if}</dd>
           <dt>Registered</dt><dd>{a.created_at ? fmtDate(a.created_at) : "—"}</dd>
           <dt>Filings</dt><dd>{a.filing_count} proposal{a.filing_count === 1 ? "" : "s"}{#if a.filing_count} · <button class="linkish" onclick={() => (tab = "proposals")}>view my proposals</button>{/if}</dd>
         </dl>
@@ -225,6 +302,21 @@
           <label class="chk"><input type="checkbox" bind:checked={notify.approval} onchange={saveNotify} /> When a proposal is approved or denied</label>
           <label class="chk"><input type="checkbox" bind:checked={notify.proxy_reminder} onchange={saveNotify} /> Reminder to update proxy status 30 days before the estimated meeting</label>
           <label class="chk"><input type="checkbox" bind:checked={notify.attachment_removed} onchange={saveNotify} /> When an admin removes an attached document</label>
+        </div>
+
+        <div class="notify">
+          <h3>Newsletter</h3>
+          <div class="nl-row">
+            <div class="nl-row-text">
+              <div class="nl-row-title">POE Weekly</div>
+              <div class="nl-row-desc">The Friday digest of new shareholder proposals, no-action requests and exclusion decisions on POE.</div>
+            </div>
+            <label class="switch" aria-label="POE Weekly newsletter">
+              <input type="checkbox" checked={newsletter} disabled={newsletterBusy} onchange={toggleNewsletter} />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="chk-note">{newsletter ? "Subscribed — you’ll receive the Friday digest. Switch off to unsubscribe at any time." : "Not subscribed. Switch on to start receiving POE Weekly."}</p>
         </div>
 
         <div class="danger">
@@ -316,8 +408,106 @@
   {/if}
 </div>
 
+<!-- Newsletter subscribe / unsubscribe modals -->
+{#if nlModal === "subscribed"}
+  <div class="nl-overlay" role="presentation" onclick={() => (nlModal = null)}>
+    <div class="nl-modal nl-pop" role="dialog" aria-modal="true" onclick={(e) => e.stopPropagation()}>
+      <div class="nl-badge nl-badge-ok">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </div>
+      <div class="nl-eyebrow">POE WEEKLY</div>
+      <h3>You're subscribed</h3>
+      <p>Every <strong>Friday</strong> you'll get the digest of new shareholder proposals, no-action requests and exclusion decisions on POE — the week in one email.</p>
+      <div class="nl-actions"><button class="nl-btn nl-primary" onclick={() => (nlModal = null)}>Done</button></div>
+    </div>
+  </div>
+{/if}
+
+{#if nlModal === "unsub"}
+  <div class="nl-overlay" role="presentation" onclick={keepSubscribed}>
+    <div class="nl-modal nl-pop" role="dialog" aria-modal="true" onclick={(e) => e.stopPropagation()}>
+      <div class="nl-badge nl-badge-mail">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+      </div>
+      <div class="nl-eyebrow">POE WEEKLY</div>
+      <h3>Before you unsubscribe</h3>
+      <p>You'll stop receiving the <strong>Friday</strong> digest — the week's new shareholder proposals, no-action requests and exclusion decisions, in one email. You can re-subscribe here any time.</p>
+      <label class="nl-reason-label" for="nl-reason">If you have a moment, what's prompting this? <span class="nl-optional">(optional)</span></label>
+      <select id="nl-reason" class="nl-reason" bind:value={unsubReason}>
+        <option value="">Select a reason…</option>
+        <option value="too_many">Receiving too many emails</option>
+        <option value="not_relevant">No longer relevant</option>
+        <option value="elsewhere">I get this information elsewhere</option>
+        <option value="temporary">Taking a short break</option>
+        <option value="other">Other</option>
+      </select>
+      {#if nlError}<div class="nl-err">{nlError}</div>{/if}
+      <div class="nl-actions">
+        <button class="nl-btn nl-primary" onclick={keepSubscribed} disabled={newsletterBusy}>Stay subscribed</button>
+        <button class="nl-btn nl-ghost" onclick={confirmUnsub} disabled={newsletterBusy}>{newsletterBusy ? "Unsubscribing…" : "Unsubscribe"}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
   .account-wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 60px; }
+
+  /* Newsletter modals */
+  .nl-overlay {
+    position: fixed; inset: 0; z-index: 10000; background: rgba(26,58,92,0.45);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .nl-modal {
+    background: #fff; border-radius: 14px; max-width: 420px; width: 100%;
+    padding: 28px 26px 22px; text-align: center;
+    box-shadow: 0 20px 55px rgba(0,0,0,0.3); border-top: 4px solid var(--gold, #c9a84c);
+  }
+  .nl-pop { animation: nl-pop-in 0.26s cubic-bezier(0.17, 0.67, 0.3, 1.33); }
+  @keyframes nl-pop-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+  .nl-badge {
+    width: 64px; height: 64px; border-radius: 50%; margin: 2px auto 16px;
+    display: grid; place-items: center; position: relative; color: #fff;
+    animation: nl-badge-pop 0.4s ease 0.05s both;
+  }
+  .nl-badge::after {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%;
+  }
+  .nl-badge-ok { background: linear-gradient(145deg, #2a8f4a, #1f6b34); box-shadow: 0 6px 16px rgba(31,107,52,0.35); }
+  .nl-badge-ok::after { box-shadow: 0 0 0 6px rgba(31,107,52,0.12); }
+  .nl-badge-mail { background: linear-gradient(145deg, #2a5a8c, #1a3a5c); box-shadow: 0 6px 16px rgba(26,58,92,0.35); }
+  .nl-badge-mail::after { box-shadow: 0 0 0 6px rgba(26,58,92,0.12); }
+  @keyframes nl-badge-pop { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.08); } to { transform: scale(1); opacity: 1; } }
+
+  .nl-eyebrow {
+    font-family: var(--mono, monospace); font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em;
+    color: var(--gold, #c9a84c); margin-bottom: 7px;
+  }
+  .nl-err {
+    background: #fdecea; border: 1px solid #f5c6cb; color: #842029; border-radius: 7px;
+    font-size: 12.5px; line-height: 1.5; padding: 9px 12px; margin: 0 0 14px; text-align: left;
+  }
+  .nl-modal h3 { margin: 0 0 10px; font-size: 20px; color: var(--blue, #1a3a5c); font-family: var(--serif, "DM Serif Display", Georgia, serif); }
+  .nl-modal p { margin: 0 0 16px; font-size: 13.5px; line-height: 1.6; color: var(--g5, #4a453d); }
+  .nl-modal strong { color: var(--blue, #1a3a5c); }
+  .nl-reason-label { display: block; text-align: left; font-size: 12px; color: var(--g5, #4a453d); margin: 4px 0 6px; }
+  .nl-optional { color: var(--g4, #7a746a); font-weight: 400; }
+  .nl-reason {
+    width: 100%; font-family: var(--sans, inherit); font-size: 13px; padding: 9px 10px;
+    border: 1px solid var(--g2, #d4cfc5); border-radius: 7px; background: #fff; color: var(--ink, #2b2f36); margin-bottom: 18px;
+  }
+  .nl-reason:focus { outline: none; border-color: var(--blue, #1a3a5c); }
+  .nl-actions { display: flex; flex-direction: column; gap: 9px; }
+  .nl-btn {
+    width: 100%; padding: 11px 16px; border-radius: 8px; font-family: var(--sans, inherit);
+    font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; line-height: 1;
+  }
+  .nl-btn:disabled { opacity: 0.6; cursor: default; }
+  .nl-primary { background: var(--blue, #1a3a5c); color: #fff; border-color: var(--blue, #1a3a5c); }
+  .nl-primary:hover { background: #16324a; }
+  .nl-ghost { background: #fff; color: var(--g4, #7a746a); border-color: var(--g2, #d4cfc5); }
+  .nl-ghost:hover { background: #f3eee2; color: var(--g5, #4a453d); }
   .account-head h1 { font-family: var(--serif, Georgia, serif); font-size: 28px; color: var(--blue, #27418a); margin: 0 0 6px; }
   .account-head .sub { color: var(--g4, #7a746a); font-size: 14px; margin: 0 0 18px; }
 
@@ -394,6 +584,25 @@
   .notify { margin-top: 18px; border-top: 1px solid var(--g1); padding-top: 16px; }
   .notify .chk { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #1f2937; margin-bottom: 8px; line-height: 1.4; }
   .notify .chk input { margin-top: 2px; }
+  .notify .chk strong { color: var(--blue, #27418a); }
+  .notify .chk-note { font-size: 12px; color: var(--g4, #7a746a); margin: 6px 0 0; line-height: 1.4; }
+
+  /* Newsletter toggle row */
+  .nl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .nl-row-text { min-width: 0; }
+  .nl-row-title { font-size: 13.5px; font-weight: 600; color: #1f2937; }
+  .nl-row-desc { font-size: 12.5px; color: var(--g4, #7a746a); line-height: 1.45; margin-top: 2px; }
+  .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: 0 0 auto; margin-top: 2px; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .slider { position: absolute; inset: 0; background: #c9c4b8; border-radius: 24px; transition: background 0.2s; pointer-events: none; }
+  .slider::before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  }
+  .switch input:checked + .slider { background: var(--blue, #1a3a5c); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .switch input:disabled + .slider { opacity: 0.6; }
+  .switch input:focus-visible + .slider { box-shadow: 0 0 0 3px rgba(26,58,92,0.25); }
 
   .danger { margin-top: 18px; border-top: 1px solid var(--g1); padding-top: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .btn-danger { background: #fff; border: 1px solid #f5bcb6; color: #b3261e; border-radius: 5px; padding: 8px 14px; font-size: 13px; cursor: pointer; }

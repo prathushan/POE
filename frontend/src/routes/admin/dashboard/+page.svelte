@@ -48,6 +48,37 @@
     window.location.href = "/admin/login";
   }
 
+  let exporting = $state(false);
+  // Download via an in-memory blob rather than a direct link. On plain-HTTP
+  // staging, Chrome blocks downloads delivered over the insecure connection
+  // ("Insecure download blocked"); a blob: URL is treated as same-origin/secure,
+  // so the file saves cleanly here, on localhost, and on future HTTPS.
+  async function exportExcel() {
+    if (exporting) return;
+    exporting = true;
+    try {
+      const res = await fetch("/api/admin/export");
+      if (!res.ok) throw new Error("export failed");
+      const blob = await res.blob();
+      // Prefer the server's filename; fall back to a dated default.
+      const cd = res.headers.get("content-disposition") || "";
+      const m = cd.match(/filename="?([^"]+)"?/i);
+      const name = m ? m[1] : `poe-filings-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Sorry — the export could not be generated. Please try again.");
+    } finally {
+      exporting = false;
+    }
+  }
+
   function updateUI() {
     const visible = filings.filter((f) => f.status !== "deleted");
 
@@ -526,7 +557,7 @@
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(selectedFiling),
+      body: JSON.stringify({ ...selectedFiling, changed_by: adminUser?.email || null }),
     });
 
     const data = await res.json();
@@ -562,7 +593,10 @@
   <div class="dash-head">
     <h2 class="title">Admin Dashboard</h2>
     <div class="dash-actions">
-      <a class="export-btn" href="/api/admin/export" title="Download all filings as a spreadsheet (opens in Excel)">⬇ Export to Excel</a>
+      <a class="users-btn" href="/admin/users" title="Manage filer accounts and CIKs">Filers
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </a>
+      <button type="button" class="export-btn" on:click={exportExcel} disabled={exporting} title="Download all filings as a spreadsheet (opens in Excel)">{exporting ? "Preparing…" : "⬇ Export to Excel"}</button>
       <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
     </div>
   </div>
@@ -789,7 +823,7 @@
                 <div>DEF 14A Filing</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.def14a_link} />{:else}{#if selectedFiling.def14a_link}<a href={selectedFiling.def14a_link} target="_blank">{selectedFiling.def14a_link}</a>{:else}-{/if}{/if}</div>
                 <div>Proposal Item</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.item_number} />{:else}{selectedFiling.item_number || "-"}{/if}</div>
                 <div>Organization</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.company_name} />{:else}{selectedFiling.company_name || "-"}{/if}</div>
-                <div>Organization CIK</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.company_cik} />{:else}{selectedFiling.company_cik || "-"}{/if}</div>
+                <div>Organization CIK</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.company_cik} placeholder="10-digit CIK" />{#if (selectedFiling.company_cik || "").trim()}<a class="edgar-link" href={"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent((selectedFiling.company_cik || "").trim())} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}{:else}{selectedFiling.company_cik || "-"}{/if}</div>
                 <div>Contact</div><div>{#if editMode}<input class="edit-input" bind:value={selectedFiling.contact_name} />{:else}{selectedFiling.contact_name || "-"} · {selectedFiling.contact_email || "-"}{/if}</div>
               </div>
             </div>
@@ -853,7 +887,7 @@
                       {/if}
                     </div>
                   {:else}{pv.company_name || "-"}{/if}</div>
-                  <div>Registrant CIK</div><div>{#if editMode}<input class="edit-input" bind:value={pv.company_cik} placeholder="10-digit CIK" />{:else}{pv.company_cik || "-"}{/if}</div>
+                  <div>Registrant CIK</div><div>{#if editMode}<input class="edit-input" bind:value={pv.company_cik} placeholder="10-digit CIK" />{#if (pv.company_cik || "").trim()}<a class="edgar-link" href={"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent((pv.company_cik || "").trim())} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}{:else}{pv.company_cik || "-"}{/if}</div>
                   <div>Proposal Topic</div><div>{#if editMode}
                     <select class="edit-input" bind:value={pv.proposal_topic}>
                       {#if pv.proposal_topic && !TOPICS.includes(pv.proposal_topic)}<option value={pv.proposal_topic}>{pv.proposal_topic}</option>{/if}
@@ -1148,11 +1182,22 @@
   .dash-head .title { margin-bottom: 0 !important; }
   .export-btn {
     display: inline-flex; align-items: center; gap: 6px;
-    background: #1a3a5c; color: #fff; text-decoration: none;
+    background: #1a3a5c; color: #fff; text-decoration: none; border: none;
     font-family: var(--sans); font-size: 13px; font-weight: 600;
-    padding: 9px 16px; border-radius: 6px; white-space: nowrap;
+    padding: 9px 16px; border-radius: 6px; white-space: nowrap; cursor: pointer;
   }
   .export-btn:hover { background: #16324a; }
+  .export-btn:disabled { opacity: 0.6; cursor: default; }
+  /* Cross-nav to Filer Accounts — styled like the "Submit a Filing" CTA (gold). */
+  .users-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    background: var(--gold); color: var(--blue);
+    border: none; border-radius: 4px; padding: 11px 18px;
+    font-family: var(--mono); font-size: 12px; font-weight: 600; line-height: 1;
+    text-transform: uppercase; letter-spacing: 0.1em; text-decoration: none; white-space: nowrap; cursor: pointer;
+  }
+  .users-btn svg { flex: 0 0 auto; display: block; }
+  .users-btn:hover { background: #d4b45a; }
 
   .dash-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .admin-id {
@@ -1553,6 +1598,11 @@
     background: #fff; color: var(--ink);
   }
   .edit-input:focus { outline: none; border-color: var(--blue-light); }
+  .edgar-link {
+    display: inline-block; margin-top: 5px; font-size: 12px;
+    color: var(--blue-light, #2a5a8c); text-decoration: none;
+  }
+  .edgar-link:hover { text-decoration: underline; }
   .edit-textarea { min-height: 84px; resize: vertical; line-height: 1.5; margin-top: 4px; }
   .edit-meeting { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   .edit-meeting .edit-input { width: 100%; }

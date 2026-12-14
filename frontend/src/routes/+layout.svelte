@@ -1,6 +1,7 @@
 <script>
   import "../app.css";
   import SubmitFilingModal from "$lib/SubmitFilingModal.svelte";
+  import NewsletterSignup from "$lib/NewsletterSignup.svelte";
 
   let showSubmit = $state(false);
 
@@ -224,6 +225,12 @@
             <a href="/admin/login" class="admin-link"> Admin Portal </a>
           </li>
         </ul>
+      </div>
+
+      <!-- NEWSLETTER -->
+      <div class="footer-newsletter">
+        <h5>Newsletter</h5>
+        <NewsletterSignup variant="footer" />
       </div>
     </div>
 

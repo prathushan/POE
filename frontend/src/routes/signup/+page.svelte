@@ -9,6 +9,9 @@
   let org_name = $state('');
   let message = $state('');
 
+  // POE Weekly newsletter opt-in (2.2 Add-on 1). Unticked by default; never required.
+  let newsletterOptIn = $state(false);
+
   // ✅ Toast state
   let showToast = $state(false);
 
@@ -40,7 +43,8 @@
         password,
         cik,
         filer_name,
-        contact_name
+        contact_name,
+        newsletter_opt_in: newsletterOptIn
       })
     });
 
@@ -136,6 +140,11 @@
       </div>
     </div>
 
+    <label class="newsletter-optin">
+      <input type="checkbox" bind:checked={newsletterOptIn} />
+      <span>Send me <strong>POE Weekly</strong>, the Friday digest of new shareholder proposals, no-action requests and exclusion decisions on POE. Unsubscribe any time.</span>
+    </label>
+
     <button class="btn-auth" on:click={signup}>
       CREATE ACCOUNT
     </button>
@@ -151,6 +160,34 @@
 <style>
 .req {
   color: red;
+}
+
+/* POE Weekly opt-in checkbox — matches the ".note" helper text style (color/family),
+   keeping a slightly larger size for the checkbox label. */
+.newsletter-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px 0 20px;
+  font-family: var(--sans, "Source Sans 3", "Helvetica Neue", sans-serif);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #777;
+  cursor: pointer;
+}
+.newsletter-optin input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+  cursor: pointer;
+  accent-color: #1a3a5c;
+}
+.newsletter-optin strong {
+  color: #1a3a5c;
 }
 
 .error-banner {

@@ -258,7 +258,7 @@ header{background:var(--blue);border-bottom:4px solid var(--gold);}
 
 /* FOOTER */
 footer{background:var(--ink);color:rgba(255,255,255,.5);padding:40px 0 24px;}
-.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:40px;margin-bottom:32px;}
+.footer-grid{display:grid;grid-template-columns:1.8fr 1fr 1fr 1.8fr;gap:40px;margin-bottom:32px;}
 .footer-brand h4{font-family:var(--serif);font-size:20px;color:#fff;margin-bottom:8px;}
 .footer-brand p{font-size:13px;line-height:1.6;}
 footer h5{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);margin-bottom:12px;}

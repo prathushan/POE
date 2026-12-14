@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
-import { submittedDateError } from '$lib/validateDates.js';
+import { submittedDateRequiredError } from '$lib/validateDates.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -56,7 +56,7 @@ export const POST = async ({ request, locals }) => {
     if (!company_name || !registrant_cik || !proposal_topic) {
       return json({ message: 'Missing required proposal fields' }, { status: 400 });
     }
-    const dateErr = submittedDateError(date_submitted_to_company, meeting_date);
+    const dateErr = submittedDateRequiredError(date_submitted_to_company, meeting_date);
     if (dateErr) return json({ message: dateErr }, { status: 400 });
 
     const primary = form.get('primary_file');

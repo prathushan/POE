@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 import { submittedDateError } from '$lib/validateDates.js';
+import { normalizeCik } from '$lib/cik.js';
 
 export const POST = async ({ request }) => {
   try {
@@ -8,6 +9,18 @@ export const POST = async ({ request }) => {
 
     const dateErr = submittedDateError(data.date_submitted_to_company, data.meeting_date);
     if (dateErr) return json({ message: dateErr }, { status: 400 });
+
+    // Registrant CIK: validate + zero-pad (blank allowed on a filing edit).
+    const cikRes = normalizeCik(data.company_cik, { allowBlank: true });
+    if (cikRes.error) return json({ message: `Registrant CIK: ${cikRes.error}` }, { status: 400 });
+    const newCik = cikRes.value; // 10-digit string or null
+    data.company_cik = newCik;
+
+    // Snapshot the current CIK so a change can be logged with who/when.
+    const cur = await pool.query('SELECT company_cik FROM filings WHERE id = $1', [data.id]);
+    const oldCik = (cur.rows[0]?.company_cik || '').trim() || null;
+    const cikChanged = (oldCik || '') !== (newCik || '');
+    const changedBy = (data.changed_by ? String(data.changed_by) : '').slice(0, 255) || null;
 
     // await pool.query(
     //   `UPDATE filings SET
@@ -67,6 +80,21 @@ await pool.query(
     data.id
   ]
 );
+
+    // Audit trail for a registrant-CIK change: stamp who/when on the filing and
+    // keep the previous value in the change log.
+    if (cikChanged) {
+      await pool.query(
+        'UPDATE filings SET cik_updated_by = $1, cik_updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+        [changedBy, data.id]
+      );
+      await pool.query(
+        `INSERT INTO cik_change_log (entity_type, entity_id, old_cik, new_cik, changed_by)
+         VALUES ('filing', $1, $2, $3, $4)`,
+        [data.id, oldCik, newCik, changedBy]
+      );
+    }
+
     return json({ success: true });
 
   } catch (err) {

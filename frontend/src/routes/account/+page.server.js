@@ -12,6 +12,7 @@ export const load = async ({ locals }) => {
     const u = (await pool.query(
       `SELECT id, org_name, cik, email, contact_name, verified, created_at,
               notify_approval, notify_proxy_reminder, notify_attachment_removed,
+              newsletter_opt_in,
               pending_org_name, pending_cik, pending_email
          FROM users WHERE id = $1`,
       [sessionUser.id]
@@ -48,6 +49,7 @@ export const load = async ({ locals }) => {
         contact_name: u.contact_name,
         verified: u.verified,
         created_at: u.created_at,
+        newsletter_opt_in: u.newsletter_opt_in,
         filing_count: filingCount,
         solicitation_count: solicitationCount,
         notify_approval: u.notify_approval,

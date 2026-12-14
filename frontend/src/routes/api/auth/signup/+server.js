@@ -3,15 +3,29 @@
 import { json } from '@sveltejs/kit';
 import bcrypt from 'bcryptjs';
 import pool from '$lib/server/db';
+import { subscribeToPoeWeekly, mailchimpConfigured } from '$lib/server/mailchimp';
+import { rateLimit } from '$lib/server/rateLimit';
 
-export const POST = async ({ request }) => {
+export const POST = async ({ request, getClientAddress }) => {
+  // Bot protection (2.2): cap sign-ups per IP (5/hour) on top of the org-domain
+  // email requirement below.
+  let signupClientIp = 'unknown';
+  try { signupClientIp = getClientAddress(); } catch {}
+  if (!rateLimit('signup:' + signupClientIp, { max: 5, windowMs: 60 * 60 * 1000 })) {
+    return json({ message: 'Too many sign-ups from this connection. Please try again later.' }, { status: 429 });
+  }
+
   const {
     email,
     password,
     cik,
     filer_name,
-    contact_name
+    contact_name,
+    newsletter_opt_in
   } = await request.json();
+
+  // Consent is the checkbox: only a literal true counts.
+  const optedIn = newsletter_opt_in === true;
 
   if (!email || !password || !contact_name) {
     return json({ message: 'All required fields must be filled' }, { status: 400 });
@@ -118,12 +132,45 @@ if (parseInt(count.rows[0].count) >= 5) {
 
   const hash = await bcrypt.hash(password, 10);
 
-  await pool.query(
-    `INSERT INTO users 
-    (org_name, cik, email, contact_name, password_hash, verified)
-    VALUES ($1, $2, $3, $4, $5, $6)`,
-    [finalOrg, formattedCIK, email, contact_name, hash, verified]
+  // Capture consent now so it's auditable even if the Mailchimp call later fails.
+  const optInAt = optedIn ? new Date() : null;
+  let signupIp = null;
+  try { signupIp = optedIn ? getClientAddress() : null; } catch { signupIp = null; }
+
+  const inserted = await pool.query(
+    `INSERT INTO users
+    (org_name, cik, email, contact_name, password_hash, verified,
+     newsletter_opt_in, newsletter_opt_in_at, newsletter_signup_ip)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    RETURNING id`,
+    [finalOrg, formattedCIK, email, contact_name, hash, verified,
+     optedIn, optInAt, signupIp]
   );
+  const userId = inserted.rows[0]?.id;
+
+  // Newsletter sync runs AFTER the account is committed, and a Mailchimp failure
+  // must never fail the sign-up: log it and flag newsletter_sync_pending for a
+  // later retry. The account creation response is unaffected either way.
+  if (optedIn) {
+    if (!mailchimpConfigured()) {
+      console.warn('[mailchimp] opt-in but MAILCHIMP_API_KEY not set; queuing sync for', email);
+      if (userId) {
+        try { await pool.query('UPDATE users SET newsletter_sync_pending = true WHERE id = $1', [userId]); } catch {}
+      }
+    } else {
+      try {
+        const r = await subscribeToPoeWeekly({ email, contactName: contact_name, orgName: finalOrg });
+        if (!r.ok && r.compliance) {
+          console.warn('[mailchimp] contact in compliance state, not resubscribed:', email);
+        }
+      } catch (mcErr) {
+        console.error('[mailchimp] subscribe failed; queued for retry:', mcErr?.message || mcErr);
+        if (userId) {
+          try { await pool.query('UPDATE users SET newsletter_sync_pending = true WHERE id = $1', [userId]); } catch {}
+        }
+      }
+    }
+  }
 
   return json({ success: true, org_name: finalOrg });
 };

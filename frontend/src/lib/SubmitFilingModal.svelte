@@ -439,6 +439,7 @@
       if (!company_name || !registrant_cik || !proposal_topic || !primary_file) {
         showError("Please fill all required (*) fields and upload the supporting PDF."); return;
       }
+      if (!date_submitted_to_company) { showError("Please enter the date the proposal was submitted to the company."); return; }
       { const d = registrant_cik.replace(/\D/g, ""); if (!d) { showError("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("company_name", company_name);
       fd.append("registrant_cik", registrant_cik);
@@ -479,6 +480,7 @@
       if (!edit_id || !company_name || !registrant_cik || !proposal_topic) {
         showError("Please select a proposal and fill all required (*) fields."); return;
       }
+      if (!date_submitted_to_company) { showError("Please enter the date the proposal was submitted to the company."); return; }
       { const d = registrant_cik.replace(/\D/g, ""); if (!d) { showError("Please enter a valid numeric CIK."); return; } registrant_cik = d.padStart(10, "0"); }
       fd.append("id", edit_id);
       fd.append("company_name", company_name);
@@ -758,12 +760,12 @@
               </div>
 
               <div class="form-row">
-                <label>Date Submitted to Company <span class="optional">(Optional)</span></label>
+                <label>Date Submitted to Company <span class="req">*</span></label>
                 {@render dateField(submittedInput, date_submitted_to_company,
                   (v) => { submittedInput = formatMdy(v); date_submitted_to_company = mdyToIso(submittedInput); },
                   (iso) => { date_submitted_to_company = iso; submittedInput = isoToMdy(iso); },
                   submittedMax)}
-                <div class="helper">The date you submitted this proposal to the company, if known.</div>
+                <div class="helper">The date the proposal was delivered to the company. It appears on the public filing page and is used to track the Rule 14a-8 timeline.</div>
               </div>
 
               <div class="form-row">

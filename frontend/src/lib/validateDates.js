@@ -15,6 +15,18 @@ export function submittedDateMax(meetingDateStr, today = new Date().toISOString(
   return /^\d{4}-\d{2}-\d{2}$/.test(m) && m < today ? m : today;
 }
 
+// Like submittedDateError, but the field is MANDATORY (proposal filings, per the
+// 2.2 scope). Rejects a missing or malformed date, then applies the same
+// future / after-meeting checks. Used server-side on proposal create + edit so
+// the requirement can't be bypassed by posting directly to the API.
+export function submittedDateRequiredError(dateStr, meetingDateStr) {
+  const d = dateStr ? String(dateStr).slice(0, 10) : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    return 'The “Date Submitted to Company” is required for a proposal.';
+  }
+  return submittedDateError(d, meetingDateStr);
+}
+
 export function submittedDateError(dateStr, meetingDateStr) {
   if (!dateStr) return null; // the field is optional
   const d = String(dateStr).slice(0, 10);

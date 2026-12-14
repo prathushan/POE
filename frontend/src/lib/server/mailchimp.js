@@ -55,7 +55,11 @@ export async function subscribeToPoeWeekly({ email, contactName = '', orgName = 
   if (res.ok) return { ok: true };
 
   const bodyText = await res.text().catch(() => '');
-  if (res.status === 400 && /compliance state/i.test(bodyText)) {
+  // Addresses Mailchimp won't re-subscribe via the API: a previously-unsubscribed
+  // contact ("Member In Compliance State") or a permanently-deleted / "forgotten"
+  // one ("cannot be re-imported"). Both are soft failures — the person must
+  // re-subscribe through a Mailchimp form; we never hard-fail the caller.
+  if (res.status === 400 && /compliance state|forgotten email|cannot be re-imported|permanently deleted/i.test(bodyText)) {
     return { ok: false, compliance: true };
   }
   throw new Error(`Mailchimp ${res.status}: ${bodyText}`);

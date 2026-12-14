@@ -552,7 +552,8 @@
   .legacy-tag { font-size: 11px; color: #9a8f78; font-style: italic; }
   /* Status pills — match the prototype (.topic-badge / .yn-yes / .proxy-status-badge) */
   .topic-badge {
-    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
+    display: block; width: 100%; box-sizing: border-box;
+    font-family: var(--mono); font-size: 10px; font-weight: 600; line-height: 1.35;
     padding: 3px 8px; border-radius: 3px; background: #e8f0fe; color: var(--blue);
   }
   .yn-yes {
@@ -565,7 +566,8 @@
     color: var(--orange); background: var(--orange-light); padding: 2px 8px; border-radius: 3px;
   }
   .proxy-status-badge {
-    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
+    display: inline-block; box-sizing: border-box; min-width: 82px; text-align: center;
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
     padding: 3px 8px; border-radius: 3px;
   }
   .proxy-included { background: var(--green-light); color: var(--green); }

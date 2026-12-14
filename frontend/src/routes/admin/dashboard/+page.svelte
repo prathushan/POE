@@ -1190,11 +1190,11 @@
   .export-btn:disabled { opacity: 0.6; cursor: default; }
   /* Cross-nav to Filer Accounts — styled like the "Submit a Filing" CTA (gold). */
   .users-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     background: var(--gold); color: var(--blue);
-    border: none; border-radius: 4px; padding: 11px 18px;
-    font-family: var(--mono); font-size: 12px; font-weight: 600; line-height: 1;
-    text-transform: uppercase; letter-spacing: 0.1em; text-decoration: none; white-space: nowrap; cursor: pointer;
+    border: none; border-radius: 6px; padding: 9px 15px;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: normal;
+    text-decoration: none; white-space: nowrap; cursor: pointer;
   }
   .users-btn svg { flex: 0 0 auto; display: block; }
   .users-btn:hover { background: #d4b45a; }
@@ -2039,8 +2039,9 @@
     word-break: break-word;
   }
   .topic-chip {
-    display: inline-block;
-    max-width: 100%;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
     background: #e8f0fe;
     color: var(--blue);
     font-family: "IBM Plex Mono", "Courier New", monospace;

@@ -13,7 +13,7 @@
   let newsletterOptIn = $state(false);
 
   // ✅ Toast state
-  let showToast = $state(false);
+  let accountCreated = $state(false);
 
   async function checkCIK() {
     if (cik.length < 5) return;
@@ -31,7 +31,7 @@
 
   async function signup() {
     if (!filer_name || !email || !password || !contact_name) {
-      message = 'All fields are required';
+      message = 'Please fill in all required (*) fields.';
       return;
     }
 
@@ -51,23 +51,15 @@
     const data = await res.json();
 
     if (data.success) {
-      // ✅ Save user
-      localStorage.setItem('user', JSON.stringify({
-        email,
-        cik,                      // ← store CIK
-        filer_name,               // ← store company name
-        contact_name,
-        org_name: data.org_name
-      }));
-
-      // ✅ Show toast instead of banner
-      showToast = true;
+      // Account is created, but a server session is only established at sign in —
+      // so show the success state, then send them to sign in.
+      org_name = data.org_name || org_name;
+      accountCreated = true;
       message = '';
-
-      // ✅ Redirect after delay
+      // If they don't click "sign in", drop them on the homepage after a moment.
       setTimeout(() => {
         goto('/');
-      }, 2500);
+      }, 6000);
     } else {
       message = data.message;
     }
@@ -79,15 +71,17 @@
 <div class="auth-wrapper">
   <div class="auth-card">
 
-    <!-- ✅ TOAST -->
-    {#if showToast}
-      <div class="toast">
-        <span>
-          Your filing has been submitted. Once our staff accepts it, you will be notified.
-        </span>
-        <button on:click={() => showToast = false}>✕</button>
+    {#if accountCreated}
+      <div class="signup-success">
+        <div class="success-badge">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <h2>Welcome to Proxy Open Exchange</h2>
+        <p class="success-msg">Your account has been created{#if org_name}, <strong>{org_name}</strong>{/if}. Sign in to start submitting shareholder proposals and related filings — your details will be filled in automatically on each submission.</p>
+        <button class="btn-auth" on:click={() => goto('/login')}>Continue to sign in</button>
+        <p class="redirect-note">Or go <a class="redirect-link" href="/" on:click|preventDefault={() => goto('/')}>back to the homepage</a> — redirecting in a few seconds…</p>
       </div>
-    {/if}
+    {:else}
 
     <div class="auth-logo">POE</div>
 
@@ -153,6 +147,7 @@
       Already have an account?
       <a href="#" on:click={() => goto('/login')}>Sign in</a>
     </p>
+    {/if}
 
   </div>
 </div>
@@ -200,42 +195,56 @@
   font-size: 14px;
 }
 
-/* ✅ TOAST STYLE */
-.toast {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  background: #d6a3a3;
-  color: #000;
-  padding: 14px 18px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 350px;
-  font-size: 14px;
-  z-index: 9999;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-  animation: slideIn 0.3s ease;
+/* Account-created success state */
+.signup-success {
+  text-align: center;
+  padding: 10px 4px 6px;
+  animation: successIn 0.35s ease;
 }
-
-.toast button {
-  background: transparent;
-  border: none;
+.success-badge {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   color: #fff;
-  font-size: 16px;
-  cursor: pointer;
+  background: linear-gradient(145deg, #2a8f4a, #1f6b34);
+  box-shadow: 0 6px 16px rgba(31,107,52,0.35);
+  animation: badgePop 0.4s ease 0.05s both;
 }
-
-/* ✨ Optional animation */
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(40px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.signup-success h2 {
+  margin: 0 0 10px;
+}
+.success-msg {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4b5563;
+  max-width: 360px;
+  margin: 0 auto 22px;
+}
+.success-msg strong { color: #1a3a5c; }
+.signup-success .btn-auth { width: 100%; }
+.redirect-note {
+  font-size: 12px;
+  color: #9aa0a8;
+  margin: 14px 0 0;
+}
+.redirect-link {
+  color: #1a3a5c;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.redirect-link:hover {
+  color: #c9a84c;
+}
+@keyframes successIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes badgePop {
+  from { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.08); }
+  to { transform: scale(1); opacity: 1; }
 }
 </style>

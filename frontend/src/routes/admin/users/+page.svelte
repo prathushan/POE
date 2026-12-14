@@ -425,11 +425,11 @@
   .btn-ghost:hover { background: #efe9dc; color: var(--blue, #1a3a5c); }
   /* Cross-nav to the dashboard — styled like the "Submit a Filing" CTA (gold). */
   .btn-nav {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     background: var(--gold, #c9a84c); color: var(--blue, #1a3a5c);
-    border: none; border-radius: 4px; padding: 11px 18px;
-    font-family: var(--mono, monospace); font-size: 12px; font-weight: 600; line-height: 1;
-    text-transform: uppercase; letter-spacing: 0.1em; text-decoration: none; white-space: nowrap; cursor: pointer;
+    border: none; border-radius: 6px; padding: 9px 15px;
+    font-family: var(--sans, inherit); font-size: 13px; font-weight: 600; line-height: normal;
+    text-decoration: none; white-space: nowrap; cursor: pointer;
   }
   .btn-nav svg { flex: 0 0 auto; display: block; }
   .btn-nav:hover { background: #d4b45a; }
@@ -480,7 +480,7 @@
   }
   .icon-btn:hover { background: var(--blue, #27418a); color: #fff; border-color: var(--blue, #27418a); }
 
-  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 4px; letter-spacing: 0.02em; }
+  .pill { display: inline-block; box-sizing: border-box; min-width: 92px; text-align: center; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 4px; letter-spacing: 0.02em; }
   .pill.ok { background: #e3f0e4; color: #1f6b34; border: 1px solid #bfe0c4; }
   .pill.pending { background: #fdf1dc; color: #92610a; border: 1px solid #f2d79a; }
 

@@ -68,10 +68,11 @@ export const POST = async ({ request, locals }) => {
         email: user.email, contactName: user.contact_name, orgName: user.org_name,
       });
       if (!r.ok && r.compliance) {
-        // Previously unsubscribed via API — Mailchimp won't resubscribe this way.
+        // Previously unsubscribed or permanently removed — Mailchimp won't let us
+        // re-add this address via the API; the person has to opt back in themselves.
         return json({
           success: false, subscribed: false, compliance: true,
-          message: 'Mailchimp can’t re-subscribe this address automatically. Please use the sign-up link in a POE Weekly email, or contact POE.',
+          message: 'This email was previously removed from our mailing list, so it can’t be re-subscribed automatically. Please contact POE at contact@proxyopenexchange.org to be added back.',
         }, { status: 409 });
       }
       await pool.query(

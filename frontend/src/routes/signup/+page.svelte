@@ -38,6 +38,10 @@
       message = 'Please enter a valid organization email address (e.g. name@organization.org).';
       return;
     }
+    if (cik && cik.replace(/\D/g, '').length > 10) {
+      message = 'Organization CIK can be at most 10 digits.';
+      return;
+    }
     if (password.length < 6) {
       message = 'Password must be at least 6 characters.';
       return;

@@ -38,8 +38,12 @@
       message = 'Please enter a valid organization email address (e.g. name@organization.org).';
       return;
     }
+    if (cik && /\D/.test(cik.trim())) {
+      message = 'Organization CIK must contain numbers only.';
+      return;
+    }
     if (cik && cik.replace(/\D/g, '').length > 10) {
-      message = 'Organization CIK can be at most 10 digits.';
+      message = 'Organization CIK must be 10 digits or fewer.';
       return;
     }
     if (password.length < 6) {

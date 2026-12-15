@@ -277,11 +277,16 @@ footer ul .footer-link-btn:hover{color:var(--gold);}
 @media(max-width:900px){
   .main-layout,.form-grid{grid-template-columns:1fr;}
   .footer-grid{grid-template-columns:1fr;}
-  .header-main{flex-direction:column;gap:16px;align-items:flex-start;}
   .admin-stats{grid-template-columns:1fr 1fr;}
   .search-box{flex-direction:column;}
   .search-box input,.search-box button{border-radius:4px;border:2px solid var(--g2);}
   .submit-bar-inner{flex-direction:column;text-align:center;}
+}
+
+/* Below 768px the logo + nav no longer fit on one row (the nav wraps awkwardly),
+   so stack them: logo on top, nav below. 768px and up keep the logo-left/nav-right row. */
+@media(max-width:767px){
+  .header-main{flex-direction:column;gap:16px;align-items:flex-start;}
 }
 
 

@@ -45,10 +45,15 @@ export const POST = async ({ request, getClientAddress }) => {
 
   // CIK is up to 10 digits (SEC format), stored zero-padded. Reject longer input
   // with a clear message instead of letting it overflow the char(10) column (500).
-  const cikDigits = (cik || '').replace(/\D/g, '');
-  if (cikDigits.length > 10) {
-    return json({ message: 'Organization CIK can be at most 10 digits.' }, { status: 400 });
+  const cikRaw = (cik || '').trim();
+  if (cikRaw && /\D/.test(cikRaw)) {
+    return json({ message: 'Organization CIK must contain numbers only.' }, { status: 400 });
   }
+  const cikDigits = cikRaw.replace(/\D/g, '');
+  if (cikDigits.length > 10) {
+    return json({ message: 'Organization CIK must be 10 digits or fewer.' }, { status: 400 });
+  }
+  // A CIK may be fewer than 10 digits (SEC format) — zero-pad to 10; empty stays all-zero.
   const formattedCIK = cikDigits.padStart(10, '0');
 
   // 🚫 Block personal / consumer email providers — must be an organization domain.

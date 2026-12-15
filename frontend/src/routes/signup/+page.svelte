@@ -34,6 +34,10 @@
       message = 'Please fill in all required (*) fields.';
       return;
     }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      message = 'Please enter a valid organization email address (e.g. name@organization.org).';
+      return;
+    }
 
     const res = await fetch('/api/auth/signup', {
       method: 'POST',

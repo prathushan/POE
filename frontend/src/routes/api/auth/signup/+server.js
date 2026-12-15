@@ -31,18 +31,24 @@ export const POST = async ({ request, getClientAddress }) => {
     return json({ message: 'All required fields must be filled' }, { status: 400 });
   }
 
-  const formattedCIK = cik.padStart(10, '0');
+  // Must be a real email address (something@domain.tld) — rejects plain text like "DEMO".
+  const cleanEmail = String(email).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+    return json({ message: 'Please enter a valid email address.' }, { status: 400 });
+  }
 
-  // 🚫 Block personal emails
+  const formattedCIK = (cik || '').replace(/\D/g, '').padStart(10, '0');
+
+  // 🚫 Block personal / consumer email providers — must be an organization domain.
   const blocked = [
     'gmail.com','yahoo.com','hotmail.com','outlook.com',
-    'aol.com','icloud.com','mail.com','protonmail.com'
+    'aol.com','icloud.com','mail.com','protonmail.com','live.com','msn.com'
   ];
 
-  const domain = email.split('@')[1];
+  const domain = cleanEmail.split('@')[1];
 
   if (blocked.includes(domain)) {
-    return json({ message: 'Use company email' }, { status: 400 });
+    return json({ message: 'Please use your organization email address (consumer email providers aren’t accepted).' }, { status: 400 });
   }
 
   // 🔍 CHECK EXISTING USER
@@ -71,9 +77,9 @@ export const POST = async ({ request, getClientAddress }) => {
 
 const existing = await pool.query(
 
-  "SELECT * FROM users WHERE email = $1",
+  "SELECT * FROM users WHERE LOWER(email) = $1",
 
-  [email]
+  [cleanEmail]
 
 );
  
@@ -143,7 +149,7 @@ if (parseInt(count.rows[0].count) >= 5) {
      newsletter_opt_in, newsletter_opt_in_at, newsletter_signup_ip)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
     RETURNING id`,
-    [finalOrg, formattedCIK, email, contact_name, hash, verified,
+    [finalOrg, formattedCIK, cleanEmail, contact_name, hash, verified,
      optedIn, optInAt, signupIp]
   );
   const userId = inserted.rows[0]?.id;
@@ -159,7 +165,7 @@ if (parseInt(count.rows[0].count) >= 5) {
       }
     } else {
       try {
-        const r = await subscribeToPoeWeekly({ email, contactName: contact_name, orgName: finalOrg });
+        const r = await subscribeToPoeWeekly({ email: cleanEmail, contactName: contact_name, orgName: finalOrg });
         if (!r.ok && r.compliance) {
           console.warn('[mailchimp] contact in compliance state, not resubscribed:', email);
         }

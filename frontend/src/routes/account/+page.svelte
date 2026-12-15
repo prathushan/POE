@@ -279,7 +279,7 @@
             {#if editing === "password"}
               <div class="form compact">
                 <input type="password" placeholder="Current password" bind:value={f.cur_pw} autocomplete="current-password" />
-                <input type="password" placeholder="New password (min 8)" bind:value={f.new_pw} autocomplete="new-password" />
+                <input type="password" placeholder="New password (min 6)" bind:value={f.new_pw} autocomplete="new-password" />
                 <input type="password" placeholder="Confirm new password" bind:value={f.confirm_pw} autocomplete="new-password" />
                 <div class="form-actions"><button class="btn-primary sm" disabled={busy} onclick={savePassword}>Change password</button><button class="btn-cancel sm" onclick={cancelEdit}>Cancel</button></div>
               </div>

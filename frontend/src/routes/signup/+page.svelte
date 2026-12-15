@@ -38,6 +38,10 @@
       message = 'Please enter a valid organization email address (e.g. name@organization.org).';
       return;
     }
+    if (password.length < 6) {
+      message = 'Password must be at least 6 characters.';
+      return;
+    }
 
     const res = await fetch('/api/auth/signup', {
       method: 'POST',
@@ -134,7 +138,7 @@
 
       <div>
         <label>Password <span class="req">*</span></label>
-        <input type="password" bind:value={password} placeholder="Min. 8 characters" />
+        <input type="password" bind:value={password} placeholder="Min. 6 characters" />
       </div>
     </div>
 

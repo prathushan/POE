@@ -97,7 +97,7 @@ export const POST = async ({ request, locals, cookies }) => {
     if (action === 'password') {
       const { current_password, new_password } = body;
       if (!current_password || !new_password) return json({ message: 'Enter your current and new password.' }, { status: 400 });
-      if (String(new_password).length < 8) return json({ message: 'New password must be at least 8 characters.' }, { status: 400 });
+      if (String(new_password).length < 6) return json({ message: 'New password must be at least 6 characters.' }, { status: 400 });
       const ok = await bcrypt.compare(current_password, user.password_hash);
       if (!ok) return json({ message: 'Your current password is incorrect.' }, { status: 400 });
       const hash = await bcrypt.hash(new_password, 10);

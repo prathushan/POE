@@ -37,6 +37,12 @@ export const POST = async ({ request, getClientAddress }) => {
     return json({ message: 'Please enter a valid email address.' }, { status: 400 });
   }
 
+  // Minimum password length (matches the form's "Min. 6 characters" + Account Settings).
+  // Only applies to new passwords; existing logins are unaffected (login doesn't check length).
+  if (String(password).length < 6) {
+    return json({ message: 'Password must be at least 6 characters.' }, { status: 400 });
+  }
+
   const formattedCIK = (cik || '').replace(/\D/g, '').padStart(10, '0');
 
   // 🚫 Block personal / consumer email providers — must be an organization domain.

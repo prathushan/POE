@@ -9,7 +9,7 @@ import pool from '$lib/server/db';
 //   reject  -> discard the pending values; the live account is unchanged
 export const POST = async ({ request }) => {
   try {
-    const { id, action, changed_by } = await request.json();
+    const { id, action, field, changed_by } = await request.json();
     if (!id) return json({ message: 'Missing user id' }, { status: 400 });
     if (!['approve', 'reject', 'verify', 'unverify'].includes(action)) {
       return json({ message: 'action must be "approve", "reject", "verify" or "unverify"' }, { status: 400 });
@@ -37,35 +37,48 @@ export const POST = async ({ request }) => {
       return json({ success: true, action: 'unverify' });
     }
 
-    const hasPending = cur.pending_cik != null || cur.pending_org_name != null;
-    if (!hasPending) return json({ message: 'No pending change to review.' }, { status: 400 });
+    // approve/reject can be scoped to one field ('org_name' | 'cik') so the admin
+    // can accept the name change but reject the CIK change (or vice-versa). With no
+    // field, both are acted on together (backward compatible).
+    const scope = field === 'org_name' || field === 'cik' ? field : 'both';
+    const orgPending = cur.pending_org_name != null;
+    const cikPending = cur.pending_cik != null;
+    const touchOrg = (scope === 'both' || scope === 'org_name') && orgPending;
+    const touchCik = (scope === 'both' || scope === 'cik') && cikPending;
+    if (!touchOrg && !touchCik) return json({ message: 'No pending change to review.' }, { status: 400 });
 
     if (action === 'reject') {
+      // Discard only the targeted pending field(s); the other request (if any) stays.
       await pool.query(
-        'UPDATE users SET pending_org_name = NULL, pending_cik = NULL WHERE id = $1',
-        [id]
+        `UPDATE users SET
+           pending_org_name = CASE WHEN $2 THEN NULL ELSE pending_org_name END,
+           pending_cik      = CASE WHEN $3 THEN NULL ELSE pending_cik END
+         WHERE id = $1`,
+        [id, touchOrg, touchCik]
       );
-      return json({ success: true, action: 'reject' });
+      return json({ success: true, action: 'reject', field: scope });
     }
 
     // approve
     const by = (changed_by ? String(changed_by) : '').slice(0, 255) || null;
     const oldCik = (cur.cik || '').trim() || null;
-    const newCik = cur.pending_cik != null ? cur.pending_cik : cur.cik;
-    const cikChanged = cur.pending_cik != null && (oldCik || '') !== ((newCik || '').trim() || '');
+    const newCik = touchCik ? cur.pending_cik : cur.cik;
+    const cikChanged = touchCik && (oldCik || '') !== ((cur.pending_cik || '').trim() || '');
 
-    // Apply pending -> live, verify the account, clear the pending flags.
+    // Apply the targeted pending value(s) -> live and clear them. Verification is
+    // tied to the CIK, so only a CIK approval marks the account verified; approving
+    // a name-only change leaves the verified status as-is.
     await pool.query(
       `UPDATE users SET
-         org_name = COALESCE(pending_org_name, org_name),
-         cik = COALESCE(pending_cik, cik),
-         verified = true,
-         pending_org_name = NULL,
-         pending_cik = NULL,
-         cik_updated_by = CASE WHEN $2 THEN $3 ELSE cik_updated_by END,
-         cik_updated_at = CASE WHEN $2 THEN CURRENT_TIMESTAMP ELSE cik_updated_at END
+         org_name = CASE WHEN $2 THEN COALESCE(pending_org_name, org_name) ELSE org_name END,
+         cik      = CASE WHEN $3 THEN COALESCE(pending_cik, cik) ELSE cik END,
+         verified = CASE WHEN $3 THEN true ELSE verified END,
+         pending_org_name = CASE WHEN $2 THEN NULL ELSE pending_org_name END,
+         pending_cik      = CASE WHEN $3 THEN NULL ELSE pending_cik END,
+         cik_updated_by = CASE WHEN $4 THEN $5 ELSE cik_updated_by END,
+         cik_updated_at = CASE WHEN $4 THEN CURRENT_TIMESTAMP ELSE cik_updated_at END
        WHERE id = $1`,
-      [id, cikChanged, by]
+      [id, touchOrg, touchCik, cikChanged, by]
     );
 
     if (cikChanged) {
@@ -76,7 +89,7 @@ export const POST = async ({ request }) => {
       );
     }
 
-    return json({ success: true, action: 'approve', cik: (newCik || '').trim() || null });
+    return json({ success: true, action: 'approve', field: scope, cik: (newCik || '').trim() || null });
   } catch (err) {
     console.log('ADMIN REVIEW-USER-CHANGE ERROR:', err);
     return json({ message: 'Server error' }, { status: 500 });

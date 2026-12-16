@@ -19,6 +19,11 @@
   let editUser = $state(null); // the account open in the Edit dialog
   let editCik = $state("");    // CIK input value in the dialog
   let busy = $state(false);    // an action is in flight
+  let tab = $state("details"); // "details" | "requests"
+
+  // How many separate pending requests an account has (name + CIK = up to 2).
+  const pendingItems = (u) =>
+    (u?.pending_org_name != null ? 1 : 0) + (u?.pending_cik != null ? 1 : 0);
 
   let toastTimer;
   function flash(msg) {
@@ -88,8 +93,12 @@
   };
   const plural = (n, one, many) => `${n ?? 0} ${(n === 1 ? one : many)}`;
 
-  function openEdit(u) { editUser = u; editCik = u.cik || ""; }
-  function closeEdit() { if (!busy) { editUser = null; editCik = ""; } }
+  function openEdit(u) {
+    editUser = u; editCik = u.cik || "";
+    // Land on the Requests tab when there's something to review.
+    tab = hasPending(u) ? "requests" : "details";
+  }
+  function closeEdit() { if (!busy) { editUser = null; editCik = ""; tab = "details"; } }
 
   // Re-point editUser at the freshly loaded row so the dialog reflects saved state.
   function syncEdit() {
@@ -123,23 +132,27 @@
   }
 
   // Status + pending-request actions all go through review-user-change.
-  async function act(action) {
+  // `field` ("org_name" | "cik") scopes an approve/reject to one request.
+  async function act(action, field = null) {
     if (busy || !editUser) return;
     busy = true;
     try {
       const res = await fetch("/api/admin/review-user-change", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editUser.id, action, changed_by: adminUser?.email || null }),
+        body: JSON.stringify({ id: editUser.id, action, field, changed_by: adminUser?.email || null }),
       });
       const data = await res.json();
       if (res.ok) {
         await load(true);
         syncEdit();
         if (editUser) editCik = editUser.cik || "";
+        // Nothing left to review → fall back to the Details tab.
+        if (!hasPending(editUser)) tab = "details";
+        const what = field === "org_name" ? "Organization name change" : field === "cik" ? "CIK change" : "Requested change";
         flash(
-          action === "approve" ? "Requested change approved — account verified."
-          : action === "reject" ? "Requested change rejected."
+          action === "approve" ? `${what} approved${field === "cik" || !field ? " — account verified." : "."}`
+          : action === "reject" ? `${what} rejected.`
           : action === "verify" ? "Account marked verified."
           : "Account set back to pending."
         );
@@ -276,85 +289,131 @@
   <div class="modal-overlay" on:click={closeEdit} role="presentation">
     <div class="modal" on:click|stopPropagation role="dialog" aria-modal="true" aria-label="Edit account">
       <div class="modal-head">
-        <h3>Account Details</h3>
+        <div class="modal-head-text">
+          <h3>Account Details</h3>
+          <span class="modal-head-sub">{editUser.org_name || "—"}</span>
+        </div>
         <button class="modal-x" aria-label="Close" on:click={closeEdit}>×</button>
       </div>
 
+      <div class="tabs" role="tablist">
+        <button class="tab" class:active={tab === 'details'} role="tab" aria-selected={tab === 'details'} on:click={() => (tab = 'details')}>Details</button>
+        <button class="tab" class:active={tab === 'requests'} role="tab" aria-selected={tab === 'requests'} on:click={() => (tab = 'requests')}>
+          Requests{#if pendingItems(editUser) > 0}<span class="tab-badge">{pendingItems(editUser)}</span>{/if}
+        </button>
+      </div>
+
       <div class="modal-body">
-        <!-- ORGANIZATION -->
-        <div class="sec">
-          <div class="sec-title">Organization</div>
-          <dl class="kv">
-            <dt>Organization name</dt><dd class="strong">{editUser.org_name || "—"}</dd>
+        {#if tab === 'details'}
+          <!-- ORGANIZATION -->
+          <div class="sec">
+            <div class="sec-title">Organization</div>
+            <dl class="kv">
+              <dt>Organization name</dt><dd class="strong">{editUser.org_name || "—"}</dd>
 
-            <dt>Organization CIK</dt>
-            <dd>
-              <div class="cik-row">
-                <input id="edit-cik" class="edit-input" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
-                <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy || (editCik || '') === (editUser.cik || '')}>Save</button>
+              <dt>Organization CIK</dt>
+              <dd>
+                <div class="cik-row">
+                  <input id="edit-cik" class="edit-input" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
+                  <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy || (editCik || '') === (editUser.cik || '')}>Save</button>
+                </div>
+                <div class="field-foot">
+                  <span class="field-help">Sets the default CIK for this filer's future submissions. Past filings keep their value.</span>
+                  {#if editCik.trim()}<a class="edgar-link" href={edgar(editCik)} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}
+                </div>
+              </dd>
+
+              <dt>Email domain</dt>
+              <dd>{emailDomain(editUser.email) || "—"}</dd>
+            </dl>
+          </div>
+
+          <!-- CONTACT -->
+          <div class="sec">
+            <div class="sec-title">Contact</div>
+            <dl class="kv">
+              <dt>Contact name</dt><dd>{editUser.contact_name || "—"}</dd>
+              <dt>Contact email</dt><dd>{editUser.email || "—"}</dd>
+            </dl>
+          </div>
+
+          <!-- ACCOUNT -->
+          <div class="sec">
+            <div class="sec-title">Account</div>
+            <dl class="kv">
+              <dt>Status</dt>
+              <dd>
+                <div class="status-line">
+                  <span class="status-ind {editUser.verified ? 'ok' : 'pending'}">{editUser.verified ? "Verified" : "Not verified"}</span>
+                  {#if editUser.verified}
+                    <button class="btn btn-warn btn-xs" on:click={() => act("unverify")} disabled={busy}>Set to pending</button>
+                  {:else}
+                    <button class="btn btn-success btn-xs" on:click={() => act("verify")} disabled={busy}>Verify account</button>
+                  {/if}
+                </div>
+                <p class="info-note">
+                  {#if editUser.verified}
+                    Changing this sets the account back to <b>Not verified</b>, which the filer sees in their own Account Settings. Use it only if the account was verified by mistake.
+                  {:else}
+                    Verifying marks this organization as confirmed — the filer sees the updated status in their own Account Settings. It doesn't approve their filings, which are reviewed separately in the <a href="/admin/dashboard">dashboard</a>.
+                  {/if}
+                </p>
+              </dd>
+
+              <dt>Registered on</dt><dd>{editUser.registered || "—"}</dd>
+
+              <dt>Filings</dt>
+              <dd>{plural(editUser.proposal_count, "proposal", "proposals")} · {plural(editUser.solicitation_count, "solicitation", "solicitations")}</dd>
+            </dl>
+          </div>
+        {:else}
+          <!-- REQUESTS -->
+          <div class="sec req-sec">
+            {#if pendingItems(editUser) === 0}
+              <div class="req-empty">
+                <svg class="req-empty-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <p>No pending requests from this filer.</p>
+                <span>Any organization name or CIK change they submit from Account Settings will appear here to review.</span>
               </div>
-              <div class="field-foot">
-                <span class="field-help">Sets the default CIK for this filer's future submissions. Past filings keep their value.</span>
-                {#if editCik.trim()}<a class="edgar-link" href={edgar(editCik)} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}
-              </div>
-            </dd>
+            {:else}
+              <p class="req-intro">This filer requested the following change{pendingItems(editUser) > 1 ? "s" : ""}. Review each one on its own.</p>
 
-            <dt>Email domain</dt>
-            <dd>{emailDomain(editUser.email) || "—"}</dd>
-          </dl>
-        </div>
+              {#if editUser.pending_org_name}
+                <div class="req-card">
+                  <div class="req-card-head"><span class="req-kind">Organization name</span></div>
+                  <div class="req-change">
+                    <div class="rc-col"><span class="rc-label">Current</span><span class="rc-val">{editUser.org_name || "—"}</span></div>
+                    <svg class="req-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    <div class="rc-col"><span class="rc-label">Requested</span><span class="rc-val new">{editUser.pending_org_name}</span></div>
+                  </div>
+                  <div class="req-card-actions">
+                    <button class="btn btn-success btn-sm" on:click={() => act("approve", "org_name")} disabled={busy}>Accept</button>
+                    <button class="btn btn-danger btn-sm" on:click={() => act("reject", "org_name")} disabled={busy}>Reject</button>
+                  </div>
+                </div>
+              {/if}
 
-        <!-- CONTACT -->
-        <div class="sec">
-          <div class="sec-title">Contact</div>
-          <dl class="kv">
-            <dt>Contact name</dt><dd>{editUser.contact_name || "—"}</dd>
-            <dt>Contact email</dt><dd>{editUser.email || "—"}</dd>
-          </dl>
-        </div>
-
-        <!-- PENDING REQUEST -->
-        {#if hasPending(editUser)}
-          <div class="review-box">
-            <div class="review-label">Filer requested a change</div>
-            {#if editUser.pending_org_name}<div class="review-item">Organization name → <b>{editUser.pending_org_name}</b></div>{/if}
-            {#if editUser.pending_cik}<div class="review-item">CIK → <b>{editUser.pending_cik}</b> <a class="edgar-link" href={edgar(editUser.pending_cik)} target="_blank" rel="noopener">verify →</a></div>{/if}
-            <div class="review-actions">
-              <button class="btn btn-success btn-sm" on:click={() => act("approve")} disabled={busy}>Approve &amp; verify</button>
-              <button class="btn btn-danger btn-sm" on:click={() => act("reject")} disabled={busy}>Reject</button>
-            </div>
+              {#if editUser.pending_cik}
+                <div class="req-card">
+                  <div class="req-card-head">
+                    <span class="req-kind">Organization CIK</span>
+                    <a class="edgar-link" href={edgar(editUser.pending_cik)} target="_blank" rel="noopener">Check on EDGAR →</a>
+                  </div>
+                  <div class="req-change">
+                    <div class="rc-col"><span class="rc-label">Current</span><span class="rc-val mono">{editUser.cik || "—"}</span></div>
+                    <svg class="req-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    <div class="rc-col"><span class="rc-label">Requested</span><span class="rc-val mono new">{editUser.pending_cik}</span></div>
+                  </div>
+                  <div class="req-card-actions">
+                    <button class="btn btn-success btn-sm" on:click={() => act("approve", "cik")} disabled={busy}>Accept &amp; verify</button>
+                    <button class="btn btn-danger btn-sm" on:click={() => act("reject", "cik")} disabled={busy}>Reject</button>
+                  </div>
+                  <p class="req-foot">Accepting updates the filer's CIK and marks the account verified.</p>
+                </div>
+              {/if}
+            {/if}
           </div>
         {/if}
-
-        <!-- ACCOUNT -->
-        <div class="sec">
-          <div class="sec-title">Account</div>
-          <dl class="kv">
-            <dt>Status</dt>
-            <dd>
-              <div class="status-line">
-                <span class="status-ind {editUser.verified ? 'ok' : 'pending'}">{editUser.verified ? "Verified" : "Not verified"}</span>
-                {#if editUser.verified}
-                  <button class="btn btn-warn btn-xs" on:click={() => act("unverify")} disabled={busy}>Set to pending</button>
-                {:else}
-                  <button class="btn btn-success btn-xs" on:click={() => act("verify")} disabled={busy}>Verify account</button>
-                {/if}
-              </div>
-              <p class="info-note">
-                {#if editUser.verified}
-                  Changing this sets the account back to <b>Not verified</b>, which the filer sees in their own Account Settings. Use it only if the account was verified by mistake.
-                {:else}
-                  Verifying marks this organization as confirmed — the filer sees the updated status in their own Account Settings. It doesn't approve their filings, which are reviewed separately in the <a href="/admin/dashboard">dashboard</a>.
-                {/if}
-              </p>
-            </dd>
-
-            <dt>Registered on</dt><dd>{editUser.registered || "—"}</dd>
-
-            <dt>Filings</dt>
-            <dd>{plural(editUser.proposal_count, "proposal", "proposals")} · {plural(editUser.solicitation_count, "solicitation", "solicitations")}</dd>
-          </dl>
-        </div>
       </div>
 
       <div class="modal-actions">
@@ -563,14 +622,52 @@
 
   .btn-xs { padding: 5px 10px; font-size: 11.5px; border-radius: 6px; }
 
-  .review-box {
-    margin: 4px 0 0; padding: 12px 14px; background: #fdf6e8; border: 1px solid #f2d79a; border-radius: 9px;
-    display: flex; flex-direction: column; gap: 7px;
+  /* Modal header: title + org-name subtitle */
+  .modal-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .modal-head-sub {
+    font-size: 12.5px; color: rgba(255,255,255,0.72); font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 440px;
   }
-  .review-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #92610a; }
-  .review-item { font-size: 13px; color: var(--ink, #2b2f36); }
-  .review-item b { font-family: var(--mono, monospace); }
-  .review-actions { display: flex; gap: 8px; margin-top: 3px; }
+
+  /* Tab bar */
+  .tabs { display: flex; gap: 20px; padding: 0 24px; flex: 0 0 auto; background: var(--paper-warm, #faf7f0); border-bottom: 1px solid #efe9dc; }
+  .tab {
+    position: relative; border: none; background: none; padding: 12px 2px 11px; cursor: pointer;
+    font-family: var(--sans, inherit); font-size: 13.5px; font-weight: 600; color: var(--g4, #7a746a);
+    border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .tab:hover { color: var(--blue, #27418a); }
+  .tab.active { color: var(--blue, #27418a); border-bottom-color: var(--gold, #c9a84c); }
+  .tab-badge {
+    display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; font-size: 11px; font-weight: 700; background: #f2d79a; color: #7a5208;
+  }
+  .tab.active .tab-badge { background: var(--gold, #c9a84c); color: var(--blue, #1a3a5c); }
+
+  /* Requests tab */
+  .req-sec { border-top: none; padding-top: 14px; }
+  .req-intro { font-size: 12.5px; color: var(--g4, #7a746a); line-height: 1.55; margin: 0 0 14px; }
+
+  .req-card { border: 1px solid var(--g2, #e4ddcf); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fff; }
+  .req-card:last-child { margin-bottom: 4px; }
+  .req-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+  .req-kind { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--blue, #27418a); }
+
+  .req-change { display: flex; align-items: center; gap: 14px; }
+  .rc-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 0; }
+  .rc-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #9a9488; }
+  .rc-val { font-size: 14px; color: var(--ink, #2b2f36); word-break: break-word; line-height: 1.35; }
+  .rc-val.mono { font-family: var(--mono, monospace); letter-spacing: 0.02em; }
+  .rc-val.new { font-weight: 700; color: #1f6b34; }
+  .req-arrow { flex: 0 0 auto; color: #c3bdb0; }
+
+  .req-card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .req-foot { font-size: 11.5px; color: var(--g4, #7a746a); line-height: 1.5; margin: 10px 0 0; }
+
+  .req-empty { text-align: center; padding: 34px 20px 28px; color: var(--g4, #7a746a); }
+  .req-empty-icon { color: #bcc6b4; margin-bottom: 12px; }
+  .req-empty p { font-size: 14px; font-weight: 600; color: var(--g5, #4a453d); margin: 0 0 6px; }
+  .req-empty span { display: block; font-size: 12.5px; line-height: 1.55; max-width: 340px; margin: 0 auto; }
 
   .modal-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 11px 22px; background: var(--paper-warm, #faf7f0); border-top: 1px solid #efe9dc; }
 

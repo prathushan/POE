@@ -20,7 +20,10 @@
   let f = $state({ org_name: "", cik: "", contact_name: "", email: "", cur_pw: "", new_pw: "", confirm_pw: "" });
   function startEdit(section) {
     editing = section; notice = null;
-    f.org_name = a.org_name || ""; f.cik = a.cik || "";
+    // Pre-fill from any pending (awaiting-review) value so re-opening the form to
+    // edit one field doesn't silently revert — and clobber — an already-pending
+    // change to the other field when both are submitted together.
+    f.org_name = a.pending_org_name || a.org_name || ""; f.cik = a.pending_cik || a.cik || "";
     f.contact_name = a.contact_name || ""; f.email = a.email || "";
     f.cur_pw = ""; f.new_pw = ""; f.confirm_pw = "";
   }

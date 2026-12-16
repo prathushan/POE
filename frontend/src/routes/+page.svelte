@@ -334,7 +334,7 @@
                 {#if isLegacy(f)}<br /><span class="legacy-tag">Legacy filing</span>{/if}
               </td>
               <td class="nowrap">{fmtDate(f.created_at)}</td>
-              <td>{f.filer_name || "-"}</td>
+              <td>{f.filer_name || "-"}{#if f.filer_verified}<span class="vcheck" title="Verified filer — identity confirmed by POE"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>{/if}</td>
               <td>{#if topicLabel(f)}<span class="topic-badge">{topicLabel(f)}</span>{:else}—{/if}</td>
               <td class="ctr"><span class={exemptLabel(f) === 'Yes' ? 'yn-yes' : exemptLabel(f) === 'Legacy' ? 'yn-legacy' : 'yn-no'}>{exemptLabel(f)}</span></td>
               <td class="ctr"><span class={noActionLabel(f) === 'Yes' ? 'yn-yes' : 'yn-no'}>{noActionLabel(f)}</span></td>
@@ -550,6 +550,8 @@
   .filing-table td.ctr, .filing-table th.ctr { text-align: left; }
   .nowrap { white-space: nowrap; }
   .legacy-tag { font-size: 11px; color: #9a8f78; font-style: italic; }
+  .vcheck { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%; background: #e3f0e4; color: #1f6b34; border: 1px solid #bfe0c4; vertical-align: middle; }
+  .vcheck svg { display: block; }
   /* Status pills — match the prototype (.topic-badge / .yn-yes / .proxy-status-badge) */
   .topic-badge {
     display: block; width: 100%; box-sizing: border-box;

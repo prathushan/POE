@@ -258,7 +258,7 @@
             <div>
               <h4>SUBMITTED BY</h4>
               <div class="pd-grid">
-                <div>Filer</div><div>{record.filer_name || "-"}</div>
+                <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Verified</span>{/if}</div>
                 <div>Filer CIK</div><div>{record.filer_cik || "-"}</div>
                 <div>Contact</div><div>{record.contact_name || "-"}</div>
                 <div>Email</div><div>{#if record.contact_email}<a href={`mailto:${record.contact_email}`}>{record.contact_email}</a>{:else}-{/if}</div>
@@ -481,6 +481,8 @@
   .pd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 16px; }
   h4 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.05em; color: #1a3a5c; border-bottom: 1px solid #e7e4dc; padding-bottom: 7px; }
   .pd-grid { display: grid; grid-template-columns: auto 1fr; gap: 11px 18px; font-size: 13.5px; align-items: start; }
+  .vbadge { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: #1f6b34; background: #e3f0e4; border: 1px solid #bfe0c4; border-radius: 20px; vertical-align: middle; letter-spacing: 0.02em; white-space: nowrap; }
+  .vbadge svg { flex: 0 0 auto; }
   .pd-grid > div:nth-child(odd) { color: #7a8699; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 2px; }
   .pd-grid > div:nth-child(even) { color: #1f2937; word-break: break-word; overflow-wrap: anywhere; }
   .pd-grid a { color: #27418a; font-size: 12.5px; }

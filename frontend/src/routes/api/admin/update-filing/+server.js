@@ -16,6 +16,13 @@ export const POST = async ({ request }) => {
     const newCik = cikRes.value; // 10-digit string or null
     data.company_cik = newCik;
 
+    // Filer CIK (the shareholder/filer's own CIK, shown publicly on the proposal):
+    // validate + zero-pad, blank allowed. Admins edit this from the proposal view so
+    // a published filing can be corrected without touching the filer's account.
+    const filerCikRes = normalizeCik(data.filer_cik, { allowBlank: true });
+    if (filerCikRes.error) return json({ message: `Filer CIK: ${filerCikRes.error}` }, { status: 400 });
+    data.filer_cik = filerCikRes.value; // 10-digit string or null
+
     // Snapshot the current CIK so a change can be logged with who/when.
     const cur = await pool.query('SELECT company_cik FROM filings WHERE id = $1', [data.id]);
     const oldCik = (cur.rows[0]?.company_cik || '').trim() || null;
@@ -61,8 +68,10 @@ await pool.query(
     meeting_date = $10,
     meeting_date_known = $11,
     proxy_status = $12,
-    date_submitted_to_company = $13
-  WHERE id = $14`,
+    date_submitted_to_company = $13,
+    filer_name = $14,
+    filer_cik = $15
+  WHERE id = $16`,
   [
     data.memo_submitter,
     data.company_name,
@@ -77,6 +86,8 @@ await pool.query(
     data.meeting_date_known ?? false,
     data.proxy_status || null,
     submittedToCompany,
+    (data.filer_name ?? '').toString().trim() || null,
+    data.filer_cik,
     data.id
   ]
 );

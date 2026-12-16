@@ -902,8 +902,8 @@
               <div>
                 <h4>SUBMITTED BY</h4>
                 <div class="grid">
-                  <div>Filer</div><div>{pv.filer_name || "-"}</div>
-                  <div>Filer CIK</div><div>{pv.filer_cik || "-"}</div>
+                  <div>Filer</div><div>{#if editMode}<input class="edit-input" bind:value={pv.filer_name} placeholder="Filer / organization name" />{:else}{pv.filer_name || "-"}{/if}</div>
+                  <div>Filer CIK</div><div>{#if editMode}<input class="edit-input" bind:value={pv.filer_cik} placeholder="10-digit CIK (or blank)" />{#if (pv.filer_cik || "").trim()}<a class="edgar-link" href={"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent((pv.filer_cik || "").trim())} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}{:else}{pv.filer_cik || "-"}{/if}</div>
                   <div>Contact</div><div>{pv.contact_name || "-"}</div>
                   <div>Email</div><div>{pv.contact_email || "-"}</div>
                 </div>

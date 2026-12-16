@@ -334,7 +334,7 @@
                 {#if isLegacy(f)}<br /><span class="legacy-tag">Legacy filing</span>{/if}
               </td>
               <td class="nowrap">{fmtDate(f.created_at)}</td>
-              <td>{f.filer_name || "-"}{#if f.filer_verified}<span class="vcheck" title="Verified filer — identity confirmed by POE"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>{/if}</td>
+              <td>{f.filer_name || "-"}{#if f.filer_verified}<span class="vcheck" title="Verified filer — identity confirmed by POE"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</td>
               <td>{#if topicLabel(f)}<span class="topic-badge">{topicLabel(f)}</span>{:else}—{/if}</td>
               <td class="ctr"><span class={exemptLabel(f) === 'Yes' ? 'yn-yes' : exemptLabel(f) === 'Legacy' ? 'yn-legacy' : 'yn-no'}>{exemptLabel(f)}</span></td>
               <td class="ctr"><span class={noActionLabel(f) === 'Yes' ? 'yn-yes' : 'yn-no'}>{noActionLabel(f)}</span></td>
@@ -550,7 +550,7 @@
   .filing-table td.ctr, .filing-table th.ctr { text-align: left; }
   .nowrap { white-space: nowrap; }
   .legacy-tag { font-size: 11px; color: #9a8f78; font-style: italic; }
-  .vcheck { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%; background: #e3f0e4; color: #1f6b34; border: 1px solid #bfe0c4; vertical-align: middle; }
+  .vcheck { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
   .vcheck svg { display: block; }
   /* Status pills — match the prototype (.topic-badge / .yn-yes / .proxy-status-badge) */
   .topic-badge {

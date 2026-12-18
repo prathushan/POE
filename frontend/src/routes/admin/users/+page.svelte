@@ -249,9 +249,9 @@
               <td class="center num">{u.filing_count ?? 0}</td>
               <td>
                 {#if u.verified}
-                  <span class="pill ok">Verified</span>
+                  <span class="pill ok"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg>Verified</span>
                 {:else}
-                  <span class="pill pending">Not verified</span>
+                  <span class="pill pending"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c0392b" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="m9 9.5 6 5M15 9.5l-6 5"/></svg>Not verified</span>
                 {/if}
                 {#if hasPending(u)}<div class="needs-tag">Review requested</div>{/if}
               </td>
@@ -550,7 +550,8 @@
   }
   .icon-btn:hover { background: var(--blue, #27418a); color: #fff; border-color: var(--blue, #27418a); }
 
-  .pill { display: inline-block; box-sizing: border-box; min-width: 92px; text-align: center; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 4px; letter-spacing: 0.02em; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-width: 92px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 4px; letter-spacing: 0.02em; }
+  .pill svg { flex: 0 0 auto; display: block; }
   .pill.ok { background: #e3f0e4; color: #1f6b34; border: 1px solid #bfe0c4; }
   .pill.pending { background: #fdf1dc; color: #92610a; border: 1px solid #f2d79a; }
 

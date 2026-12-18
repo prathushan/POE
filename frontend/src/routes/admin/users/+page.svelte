@@ -355,7 +355,7 @@
               <dt>Status</dt>
               <dd>
                 <div class="status-line">
-                  <span class="status-ind {editUser.verified ? 'ok' : 'pending'}">{editUser.verified ? "Verified" : "Not verified"}</span>
+                  <span class="status-ind {editUser.verified ? 'ok' : 'pending'}">{#if editUser.verified}<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg>{:else}<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c0392b" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="m9 9.5 6 5M15 9.5l-6 5"/></svg>{/if}{editUser.verified ? "Verified" : "Not verified"}</span>
                   {#if editUser.verified}
                     <button class="btn btn-warn btn-xs" on:click={() => act("unverify")} disabled={busy}>Set to pending</button>
                   {:else}
@@ -617,12 +617,10 @@
 
   .status-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   /* Status reads as an indicator (dot + label), not a button. */
-  .status-ind { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
-  .status-ind::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .status-ind { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
+  .status-ind svg { flex: 0 0 auto; display: block; }
   .status-ind.ok { color: #1f6b34; }
-  .status-ind.ok::before { background: #1f6b34; }
   .status-ind.pending { color: #92610a; }
-  .status-ind.pending::before { background: #d9a441; }
 
 
   .info-note {

@@ -309,7 +309,7 @@
           <div>
             <h4>SUBMITTED BY</h4>
             <div class="grid">
-              <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg>Verified</span>{/if}</div>
+              <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</div>
               <div>Filer CIK</div><div>{record.filer_cik || "-"}</div>
               <div>Contact</div><div>{record.contact_name || "-"}</div>
               <div>Email</div><div>{#if record.contact_email}<a href={`mailto:${record.contact_email}`}>{record.contact_email}</a>{:else}-{/if}</div>
@@ -423,8 +423,8 @@
   .company { margin: 0; font-size: 22px; color: #13294b; font-family: Georgia, serif; }
   .date { font-size: 12px; color: #777; margin: 6px 0 0; }
   .badge { display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #fef3c7; color: #92400e; white-space: nowrap; vertical-align: middle; }
-  .vbadge { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: #1f6b34; background: #e3f0e4; border: 1px solid #bfe0c4; border-radius: 20px; vertical-align: middle; letter-spacing: 0.02em; white-space: nowrap; }
-  .vbadge svg { flex: 0 0 auto; }
+  .vbadge { display: inline-flex; align-items: center; margin-left: 7px; vertical-align: middle; }
+  .vbadge svg { display: block; flex: 0 0 auto; }
   .badge.included { background: #d1fae5; color: #065f46; }
   .badge.excluded { background: #fee2e2; color: #7f1d1d; }
   .badge.withdrawn { background: #fde68a; color: #6b5300; }

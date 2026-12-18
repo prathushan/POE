@@ -258,7 +258,7 @@
             <div>
               <h4>SUBMITTED BY</h4>
               <div class="pd-grid">
-                <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg>Verified</span>{/if}</div>
+                <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</div>
                 <div>Filer CIK</div><div>{record.filer_cik || "-"}</div>
                 <div>Contact</div><div>{record.contact_name || "-"}</div>
                 <div>Email</div><div>{#if record.contact_email}<a href={`mailto:${record.contact_email}`}>{record.contact_email}</a>{:else}-{/if}</div>
@@ -481,8 +481,8 @@
   .pd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 16px; }
   h4 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.05em; color: #1a3a5c; border-bottom: 1px solid #e7e4dc; padding-bottom: 7px; }
   .pd-grid { display: grid; grid-template-columns: auto 1fr; gap: 11px 18px; font-size: 13.5px; align-items: start; }
-  .vbadge { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: #1f6b34; background: #e3f0e4; border: 1px solid #bfe0c4; border-radius: 20px; vertical-align: middle; letter-spacing: 0.02em; white-space: nowrap; }
-  .vbadge svg { flex: 0 0 auto; }
+  .vbadge { display: inline-flex; align-items: center; margin-left: 7px; vertical-align: middle; }
+  .vbadge svg { display: block; flex: 0 0 auto; }
   .pd-grid > div:nth-child(odd) { color: #7a8699; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 2px; }
   .pd-grid > div:nth-child(even) { color: #1f2937; word-break: break-word; overflow-wrap: anywhere; }
   .pd-grid a { color: #27418a; font-size: 12.5px; }

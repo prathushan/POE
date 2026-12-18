@@ -106,7 +106,31 @@ await pool.query(
       );
     }
 
-    return json({ success: true });
+    // Opt-in: push this proposal's filer identity (name + CIK) back to the filer's
+    // account AND all their other proposals, so the admin doesn't have to edit each
+    // one. Only for a proposal linked to an account (filer_user_id).
+    let propagated = 0;
+    if (data.propagate_filer === true) {
+      const link = await pool.query('SELECT filer_user_id FROM filings WHERE id = $1', [data.id]);
+      const filerUserId = link.rows[0]?.filer_user_id;
+      if (filerUserId) {
+        const newFilerName = (data.filer_name ?? '').toString().trim() || null;
+        const newFilerCik = data.filer_cik; // already normalised above
+        // Account becomes the matching source of truth.
+        await pool.query(
+          'UPDATE users SET org_name = COALESCE($1, org_name), cik = $2 WHERE id = $3',
+          [newFilerName, newFilerCik, filerUserId]
+        );
+        // Every proposal by this filer gets the same name + CIK.
+        const r = await pool.query(
+          'UPDATE filings SET filer_name = $1, filer_cik = $2 WHERE filer_user_id = $3',
+          [newFilerName, newFilerCik, filerUserId]
+        );
+        propagated = r.rowCount;
+      }
+    }
+
+    return json({ success: true, propagated });
 
   } catch (err) {
     console.log(err);

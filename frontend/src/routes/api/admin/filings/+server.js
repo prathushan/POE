@@ -78,7 +78,9 @@ export const GET = async () => {
         anti_esg,
         proxy_preview_url,
         status,
-        created_at
+        created_at,
+        filer_verified,
+        COALESCE((SELECT u.verified FROM users u WHERE u.id = filings.filer_user_id), false) AS account_verified
       FROM filings
       ORDER BY created_at DESC
     `);

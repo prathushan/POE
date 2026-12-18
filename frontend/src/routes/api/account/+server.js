@@ -59,6 +59,9 @@ export const POST = async ({ request, locals, cookies }) => {
       const contact_name = (body.contact_name || '').trim();
       if (!contact_name) return json({ message: 'Contact name is required.' }, { status: 400 });
       const u = (await pool.query('UPDATE users SET contact_name = $1 WHERE id = $2 RETURNING *', [contact_name, user.id])).rows[0];
+      // Sync the contact name onto this filer's published proposals so the "Contact"
+      // shown on each filing matches their account (same as name/CIK propagation).
+      await pool.query('UPDATE filings SET contact_name = $1 WHERE filer_user_id = $2', [contact_name, user.id]);
       refreshCookie(u);
       return json({ success: true, message: 'Contact name updated.' });
     }

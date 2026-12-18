@@ -80,7 +80,7 @@ export const GET = async ({ setHeaders }) => {
         f.proxy_preview_url,
         f.created_at,
         f.status,
-        u.verified AS filer_verified
+        (f.filer_verified OR COALESCE(u.verified, false)) AS filer_verified
       FROM filings f
       LEFT JOIN users u ON u.id = f.filer_user_id
       WHERE LOWER(f.status) = 'approved'

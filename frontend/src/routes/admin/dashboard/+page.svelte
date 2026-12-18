@@ -222,8 +222,37 @@
 
   // ── Admin inline edit of submission fields (v1.0 parity) ──
   let originalFiling = null; // snapshot for Cancel
+  let propagateFiler = $state(false); // "apply filer name/CIK to account + all their proposals"
+  let verifyingFiler = $state(false); // a verify-filer toggle is in flight
+
+  // Admin marks THIS filing's filer as verified (for admin-uploaded filings with no
+  // account link). Effective badge = this flag OR the linked account being verified.
+  async function setFilerVerified(v) {
+    if (verifyingFiler || !selectedFiling) return;
+    verifyingFiler = true;
+    try {
+      const res = await fetch("/api/admin/verify-filing", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selectedFiling.id, verified: v }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        selectedFiling = { ...selectedFiling, filer_verified: data.filer_verified };
+        filings = filings.map((f) => f.id === selectedFiling.id ? { ...f, filer_verified: data.filer_verified } : f);
+        adminToast = v ? "Filer verified on this filing." : "Verification removed.";
+        clearTimeout(adminToastTimer); adminToastTimer = setTimeout(() => (adminToast = ""), 2600);
+      } else {
+        alert(data.message || "Could not update verification.");
+      }
+    } catch {
+      alert("Could not update verification. Please try again.");
+    } finally {
+      verifyingFiler = false;
+    }
+  }
   function startEdit() {
     originalFiling = { ...selectedFiling };
+    propagateFiler = false;
     editMode = true;
     loadEditCompanies();
   }
@@ -557,13 +586,13 @@
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ...selectedFiling, changed_by: adminUser?.email || null }),
+      body: JSON.stringify({ ...selectedFiling, propagate_filer: propagateFiler, changed_by: adminUser?.email || null }),
     });
 
     const data = await res.json();
 
     if (res.ok) {
-      alert("Updated successfully");
+      alert(data.propagated ? `Updated — filer synced to ${data.propagated} proposal${data.propagated === 1 ? "" : "s"} and their account.` : "Updated successfully");
 
       filings = filings.map((f) =>
         f.id === selectedFiling.id ? selectedFiling : f,
@@ -727,7 +756,7 @@
               {/if}
             </td>
 
-            <td>{f.filer_name || f.memo_submitter || "-"}</td>
+            <td><span class="filer-cell">{f.filer_name || f.memo_submitter || "-"}{#if f.filer_verified || f.account_verified}<span class="row-v ok" title="Filer verified"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{:else}<span class="row-v off" title="Filer not verified"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c0392b" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="m9 9.5 6 5M15 9.5l-6 5"/></svg></span>{/if}</span></td>
 
             <td>
               {#if f.proposal_topic || f.subject}
@@ -808,13 +837,29 @@
 
             <span class="status {selectedFiling.status}">{selectedFiling.status}</span>
           </div>
+
+          <!-- Compact filer-verification control, rendered inline beside the filer
+               name in each view (snippet so both views share it). The shield shows
+               the status; a small link verifies/unverifies admin-uploaded filings.
+               Account-verified filers show just the green shield (managed on the
+               Filer Accounts page). -->
+          {#snippet filerVerify()}
+            {#if selectedFiling.filer_verified || selectedFiling.account_verified}
+              <span class="fv-inline ok" title="Filer verified"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>
+            {:else}
+              <span class="fv-inline off" title="Filer not verified"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c0392b" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="m9 9.5 6 5M15 9.5l-6 5"/></svg></span>
+            {/if}
+            {#if !selectedFiling.account_verified || selectedFiling.filer_verified}
+              <button class="fv-link" on:click={() => setFilerVerified(!selectedFiling.filer_verified)} disabled={verifyingFiler}>{selectedFiling.filer_verified ? "unverify" : "verify filer"}</button>
+            {/if}
+          {/snippet}
           <!-- <h2 class="main-title">
             Proxy Memo — {selectedFiling.subject}
           </h2> -->
           {#if selectedFiling.filing_type === "exempt_solicitation" && !selectedFiling.proposal_id}
             <!-- ═══════ LEGACY STANDALONE EXEMPT (4th type — simple view) ═══════ -->
             <h2 class="main-title">Exempt Solicitation — {selectedFiling.subject || "-"}</h2>
-            <p class="date">Submitted to POE {fmtDate(selectedFiling.created_at)}</p>
+            <p class="date">Submitted to POE {fmtDate(selectedFiling.created_at)} · Filer: {selectedFiling.filer_name || "-"} <span class="fv-wrap">{@render filerVerify()}</span></p>
             <div class="section">
               <h4>PROXY INFORMATION</h4>
               <div class="grid">
@@ -841,7 +886,7 @@
             {@const na = filings.find((x) => x.proposal_id === pv.id && x.filing_type === "no_action" && x.status !== "deleted")}
 
             <h2 class="main-title">{pv.company_name || "-"}</h2>
-            <p class="date">Submitted to POE {fmtDate(pv.created_at)} · Filer: {pv.filer_name || "-"}</p>
+            <p class="date">Submitted to POE {fmtDate(pv.created_at)} · Filer: {pv.filer_name || "-"} <span class="fv-wrap">{@render filerVerify()}</span></p>
 
             <div class="lifecycle">
               <div class="step done">
@@ -889,10 +934,10 @@
                   {:else}{pv.company_name || "-"}{/if}</div>
                   <div>Registrant CIK</div><div>{#if editMode}<input class="edit-input" bind:value={pv.company_cik} placeholder="10-digit CIK" />{#if (pv.company_cik || "").trim()}<a class="edgar-link" href={"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent((pv.company_cik || "").trim())} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}{:else}{pv.company_cik || "-"}{/if}</div>
                   <div>Proposal Topic</div><div>{#if editMode}
-                    <select class="edit-input" bind:value={pv.proposal_topic}>
-                      {#if pv.proposal_topic && !TOPICS.includes(pv.proposal_topic)}<option value={pv.proposal_topic}>{pv.proposal_topic}</option>{/if}
-                      {#each TOPICS as t}<option value={t}>{t}</option>{/each}
-                    </select>
+                    <input class="edit-input" list="topic-presets" bind:value={pv.proposal_topic} placeholder="Type a topic, or pick a preset" />
+                    <datalist id="topic-presets">
+                      {#each TOPICS as t}<option value={t}></option>{/each}
+                    </datalist>
                   {:else}{#if pv.proposal_topic}<span class="topic-chip">{pv.proposal_topic}</span>{:else}-{/if}{/if}</div>
                   <div>Annual Meeting</div><div>{#if editMode}<span class="edit-meeting"><input type="date" class="edit-input" bind:value={pv.meeting_date} /><select class="edit-input" bind:value={pv.meeting_date_known}><option value={false}>Estimated</option><option value={true}>Known</option></select></span>{:else}{pv.meeting_date ? fmtDate(pv.meeting_date) : "-"} <span class="muted">{pv.meeting_date_known ? "Confirmed" : "Estimated"}</span>{/if}</div>
                   <div>Submitted to Company</div><div>{#if editMode}<input type="date" max={submittedDateMax(pv.meeting_date, todayStr)} class="edit-input" bind:value={pv.date_submitted_to_company} />{:else}{pv.date_submitted_to_company ? fmtDate(pv.date_submitted_to_company) : "-"}{/if}</div>
@@ -907,6 +952,12 @@
                   <div>Contact</div><div>{pv.contact_name || "-"}</div>
                   <div>Email</div><div>{pv.contact_email || "-"}</div>
                 </div>
+                {#if editMode}
+                  <label class="propagate-check">
+                    <input type="checkbox" bind:checked={propagateFiler} />
+                    <span>Also apply this filer's <b>name &amp; CIK</b> to their account and <b>all their other proposals</b> (so you don't have to edit each one)</span>
+                  </label>
+                {/if}
               </div>
             </div>
 
@@ -1598,6 +1649,18 @@
     background: #fff; color: var(--ink);
   }
   .edit-input:focus { outline: none; border-color: var(--blue-light); }
+  .propagate-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: var(--g5, #4a453d); cursor: pointer; }
+  .propagate-check input { margin-top: 2px; flex: 0 0 auto; width: 15px; height: 15px; cursor: pointer; accent-color: var(--blue, #1a3a5c); }
+  .propagate-check b { color: var(--blue, #1a3a5c); font-weight: 600; }
+  .fv-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; vertical-align: middle; }
+  .fv-inline { display: inline-flex; align-items: center; vertical-align: middle; }
+  .fv-inline svg { display: block; }
+  .fv-link { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 5px; border: 1px solid #c9c4b8; background: #fff; color: var(--blue, #1a3a5c); cursor: pointer; line-height: 1.4; }
+  .fv-link:hover { background: #efe9dc; }
+  .fv-link:disabled { opacity: 0.55; cursor: default; }
+  .filer-cell { display: inline-flex; align-items: center; gap: 6px; }
+  .row-v { display: inline-flex; align-items: center; flex: 0 0 auto; }
+  .row-v svg { display: block; }
   .edgar-link {
     display: inline-block; margin-top: 5px; font-size: 12px;
     color: var(--blue-light, #2a5a8c); text-decoration: none;

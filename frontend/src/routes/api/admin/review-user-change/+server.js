@@ -89,7 +89,18 @@ export const POST = async ({ request }) => {
       );
     }
 
-    return json({ success: true, action: 'approve', field: scope, cik: (newCik || '').trim() || null });
+    // Propagate the approved identity to the filer's published filings — same
+    // source-of-truth rule as a direct admin edit, so their public proposals reflect
+    // the change. Only the approved field is overwritten.
+    const prop = await pool.query(
+      `UPDATE filings SET
+         filer_name = CASE WHEN $2 THEN $3 ELSE filer_name END,
+         filer_cik  = CASE WHEN $4 THEN $5 ELSE filer_cik END
+       WHERE filer_user_id = $1`,
+      [id, touchOrg, touchOrg ? cur.pending_org_name : null, touchCik, touchCik ? cur.pending_cik : null]
+    );
+
+    return json({ success: true, action: 'approve', field: scope, cik: (newCik || '').trim() || null, synced: prop.rowCount });
   } catch (err) {
     console.log('ADMIN REVIEW-USER-CHANGE ERROR:', err);
     return json({ message: 'Server error' }, { status: 500 });

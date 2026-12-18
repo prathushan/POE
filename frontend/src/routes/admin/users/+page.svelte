@@ -16,9 +16,10 @@
   let onlyUnverified = $state(false);
 
   // Edit popup state
-  let editUser = $state(null); // the account open in the Edit dialog
-  let editCik = $state("");    // CIK input value in the dialog
-  let busy = $state(false);    // an action is in flight
+  let editUser = $state(null);   // the account open in the Edit dialog
+  let editCik = $state("");      // CIK input value in the dialog
+  let editOrgName = $state("");  // Organization name input value in the dialog
+  let busy = $state(false);      // an action is in flight
   let tab = $state("details"); // "details" | "requests"
 
   // How many separate pending requests an account has (name + CIK = up to 2).
@@ -42,7 +43,7 @@
   async function load(silent = false) {
     if (!silent) loading = true;
     try {
-      const res = await fetch("/api/admin/users");
+      const res = await fetch("/api/admin/users", { cache: "no-store" });
       users = res.ok ? await res.json() : [];
     } finally {
       if (!silent) loading = false;
@@ -94,11 +95,11 @@
   const plural = (n, one, many) => `${n ?? 0} ${(n === 1 ? one : many)}`;
 
   function openEdit(u) {
-    editUser = u; editCik = u.cik || "";
+    editUser = u; editCik = u.cik || ""; editOrgName = u.org_name || "";
     // Land on the Requests tab when there's something to review.
     tab = hasPending(u) ? "requests" : "details";
   }
-  function closeEdit() { if (!busy) { editUser = null; editCik = ""; tab = "details"; } }
+  function closeEdit() { if (!busy) { editUser = null; editCik = ""; editOrgName = ""; tab = "details"; } }
 
   // Re-point editUser at the freshly loaded row so the dialog reflects saved state.
   function syncEdit() {
@@ -106,6 +107,8 @@
     editUser = users.find((x) => x.id === editUser.id) || null;
   }
 
+  // Direct admin edit of the account's organization name + CIK (applied immediately,
+  // not the pending/review flow — that is only for a filer editing their own account).
   async function saveCik() {
     if (busy || !editUser) return;
     busy = true;
@@ -113,14 +116,19 @@
       const res = await fetch("/api/admin/update-user-cik", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editUser.id, cik: editCik, changed_by: adminUser?.email || null }),
+        body: JSON.stringify({ id: editUser.id, cik: editCik, org_name: editOrgName, changed_by: adminUser?.email || null }),
       });
       const data = await res.json();
       if (res.ok) {
         await load(true);
         syncEdit();
         editCik = editUser?.cik || "";
-        flash(data.unchanged ? "CIK unchanged." : "CIK updated.");
+        editOrgName = editUser?.org_name || "";
+        flash(
+          data.unchanged ? "No changes to save."
+          : data.synced ? `Account updated — ${data.synced} proposal${data.synced === 1 ? "" : "s"} synced.`
+          : "Account updated."
+        );
       } else {
         flash(data.message || "Update failed.");
       }
@@ -146,7 +154,9 @@
       if (res.ok) {
         await load(true);
         syncEdit();
-        if (editUser) editCik = editUser.cik || "";
+        // Re-seed the Details inputs from the freshly-loaded account so the view
+        // reflects an approved change immediately (not the pre-approval value).
+        if (editUser) { editCik = editUser.cik || ""; editOrgName = editUser.org_name || ""; }
         // Nothing left to review → fall back to the Details tab.
         if (!hasPending(editUser)) tab = "details";
         const what = field === "org_name" ? "Organization name change" : field === "cik" ? "CIK change" : "Requested change";
@@ -309,17 +319,18 @@
           <div class="sec">
             <div class="sec-title">Organization</div>
             <dl class="kv">
-              <dt>Organization name</dt><dd class="strong">{editUser.org_name || "—"}</dd>
+              <dt>Organization name</dt>
+              <dd><input class="edit-input wide" bind:value={editOrgName} placeholder="Organization name" disabled={busy} /></dd>
 
               <dt>Organization CIK</dt>
               <dd>
-                <div class="cik-row">
-                  <input id="edit-cik" class="edit-input" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
-                  <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy || (editCik || '') === (editUser.cik || '')}>Save</button>
-                </div>
+                <input id="edit-cik" class="edit-input wide" bind:value={editCik} placeholder="10-digit CIK (or leave blank)" disabled={busy} />
                 <div class="field-foot">
-                  <span class="field-help">Sets the default CIK for this filer's future submissions. Past filings keep their value.</span>
+                  <span class="field-help">Admin edit — applied right away (no review needed) and synced to this filer's published proposals too, so the name/CIK match everywhere.</span>
                   {#if editCik.trim()}<a class="edgar-link" href={edgar(editCik)} target="_blank" rel="noopener">Check on SEC EDGAR →</a>{/if}
+                </div>
+                <div class="org-save-row">
+                  <button class="btn btn-primary btn-sm" on:click={saveCik} disabled={busy || ((editCik || '') === (editUser.cik || '') && (editOrgName || '').trim() === (editUser.org_name || ''))}>Save changes</button>
                 </div>
               </dd>
 
@@ -598,6 +609,8 @@
     border: 1px solid var(--g2, #d4cfc5); border-radius: 7px; background: #fff; color: var(--ink, #2b2f36);
   }
   .edit-input:focus { outline: none; border-color: var(--blue, #27418a); box-shadow: 0 0 0 3px rgba(39,65,138,0.08); }
+  .edit-input.wide { width: 100%; box-sizing: border-box; display: block; }
+  .org-save-row { display: flex; justify-content: flex-end; margin-top: 12px; }
   .field-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 5px; }
   .field-help { display: block; font-size: 12px; color: var(--g4, #7a746a); line-height: 1.5; margin-top: 7px; }
 

@@ -540,13 +540,13 @@
   /* only change vs staging: the active sort column is highlighted in blue */
   .filing-table thead th.active { color: var(--blue); font-weight: 700; }
   .filing-table td { word-break: normal; overflow-wrap: break-word; padding: 11px 7px; vertical-align: top; font-size: 15px; line-height: 1.3; }
-  .filing-table th:nth-child(1), .filing-table td:nth-child(1) { width: 15%; }  /* Company */
+  .filing-table th:nth-child(1), .filing-table td:nth-child(1) { width: 18%; }  /* Company */
   .filing-table th:nth-child(2), .filing-table td:nth-child(2) { width: 10%; white-space: nowrap; font-size: 13.5px; }  /* Date */
   .filing-table th:nth-child(3), .filing-table td:nth-child(3) { width: 20%; }  /* Filer */
-  .filing-table th:nth-child(4), .filing-table td:nth-child(4) { width: 22%; }  /* Proposal Topic */
+  .filing-table th:nth-child(4), .filing-table td:nth-child(4) { width: 20%; }  /* Proposal Topic */
   .filing-table th:nth-child(5), .filing-table td:nth-child(5) { width: 10%; white-space: nowrap; }  /* Exempt Solicitation */
   .filing-table th:nth-child(6), .filing-table td:nth-child(6) { width: 10%; white-space: nowrap; }  /* No-Action */
-  .filing-table th:nth-child(7), .filing-table td:nth-child(7) { width: 13%; }  /* Exclusion */
+  .filing-table th:nth-child(7), .filing-table td:nth-child(7) { width: 12%; }  /* Exclusion */
   .filing-table td.ctr, .filing-table th.ctr { text-align: left; }
   .nowrap { white-space: nowrap; }
   .legacy-tag { font-size: 13px; color: #9a8f78; font-style: italic; }

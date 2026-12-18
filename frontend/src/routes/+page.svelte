@@ -334,7 +334,7 @@
                 {#if isLegacy(f)}<br /><span class="legacy-tag">Legacy filing</span>{/if}
               </td>
               <td class="nowrap">{fmtDate(f.created_at)}</td>
-              <td>{f.filer_name || "-"}{#if f.filer_verified}<span class="vcheck" title="Verified filer — identity confirmed by POE"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</td>
+              <td class="filer-td"><span class="f-name">{f.filer_name || "-"}</span>{#if f.filer_verified}<span class="vcheck" title="Verified filer — identity confirmed by POE"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</td>
               <td>{#if topicLabel(f)}<span class="topic-badge">{topicLabel(f)}</span>{:else}—{/if}</td>
               <td class="ctr"><span class={exemptLabel(f) === 'Yes' ? 'yn-yes' : exemptLabel(f) === 'Legacy' ? 'yn-legacy' : 'yn-no'}>{exemptLabel(f)}</span></td>
               <td class="ctr"><span class={noActionLabel(f) === 'Yes' ? 'yn-yes' : 'yn-no'}>{noActionLabel(f)}</span></td>
@@ -539,9 +539,9 @@
   }
   /* only change vs staging: the active sort column is highlighted in blue */
   .filing-table thead th.active { color: var(--blue); font-weight: 700; }
-  .filing-table td { word-break: normal; overflow-wrap: break-word; padding: 11px 7px; vertical-align: top; font-size: 13px; }
+  .filing-table td { word-break: normal; overflow-wrap: break-word; padding: 11px 7px; vertical-align: top; font-size: 15px; line-height: 1.3; }
   .filing-table th:nth-child(1), .filing-table td:nth-child(1) { width: 15%; }  /* Company */
-  .filing-table th:nth-child(2), .filing-table td:nth-child(2) { width: 10%; white-space: nowrap; font-size: 11.5px; }  /* Date */
+  .filing-table th:nth-child(2), .filing-table td:nth-child(2) { width: 10%; white-space: nowrap; font-size: 13.5px; }  /* Date */
   .filing-table th:nth-child(3), .filing-table td:nth-child(3) { width: 20%; }  /* Filer */
   .filing-table th:nth-child(4), .filing-table td:nth-child(4) { width: 22%; }  /* Proposal Topic */
   .filing-table th:nth-child(5), .filing-table td:nth-child(5) { width: 10%; white-space: nowrap; }  /* Exempt Solicitation */
@@ -549,27 +549,32 @@
   .filing-table th:nth-child(7), .filing-table td:nth-child(7) { width: 13%; }  /* Exclusion */
   .filing-table td.ctr, .filing-table th.ctr { text-align: left; }
   .nowrap { white-space: nowrap; }
-  .legacy-tag { font-size: 11px; color: #9a8f78; font-style: italic; }
+  .legacy-tag { font-size: 13px; color: #9a8f78; font-style: italic; }
+  /* Filer cell: pad the name to a minimum width so the verified shield sits just
+     after it at a consistent spot — shields line up in a near-straight column,
+     close to the names (not pushed to the far right edge). */
+  .filer-td .f-name { display: inline-block; min-width: 96px; max-width: 100%; vertical-align: top; }
+  .filer-td .vcheck { margin-left: 4px; margin-top: 1px; vertical-align: top; }
   .vcheck { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
   .vcheck svg { display: block; }
   /* Status pills — match the prototype (.topic-badge / .yn-yes / .proxy-status-badge) */
   .topic-badge {
     display: block; width: 100%; box-sizing: border-box;
-    font-family: var(--mono); font-size: 10px; font-weight: 600; line-height: 1.35;
+    font-family: var(--mono); font-size: 12px; font-weight: 600; line-height: 1.35;
     padding: 3px 8px; border-radius: 3px; background: #e8f0fe; color: var(--blue);
   }
   .yn-yes {
-    display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    display: inline-block; font-family: var(--mono); font-size: 13px; font-weight: 600;
     color: var(--green); background: var(--green-light); padding: 2px 8px; border-radius: 3px;
   }
-  .yn-no { font-family: var(--mono); font-size: 11px; color: var(--g3); }
+  .yn-no { font-family: var(--mono); font-size: 13px; color: var(--g3); }
   .yn-legacy {
-    display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    display: inline-block; font-family: var(--mono); font-size: 13px; font-weight: 600;
     color: var(--orange); background: var(--orange-light); padding: 2px 8px; border-radius: 3px;
   }
   .proxy-status-badge {
     display: inline-block; box-sizing: border-box; min-width: 82px; text-align: center;
-    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
     padding: 3px 8px; border-radius: 3px;
   }
   .proxy-included { background: var(--green-light); color: var(--green); }

@@ -188,6 +188,7 @@
           <h4>PROXY INFORMATION</h4>
           <div class="grid">
             <div>Company</div><div>{record.memo_submitter || "-"}</div>
+            <div>Filer</div><div>{record.filer_name || "-"}{#if record.filer_verified}<span class="vbadge" title="Verified filer — identity confirmed by POE"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9d4d" d="M12 2 4 4.8v6.4c0 4.9 3.4 8.3 8 9.8 4.6-1.5 8-4.9 8-9.8V4.8z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.4 12 2.5 2.5 4.7-5"/></svg></span>{/if}</div>
             <div>DEF 14A Filing</div><div>{#if record.def14a_link}<a href={record.def14a_link} target="_blank" rel="noreferrer">{record.def14a_link}</a>{:else}-{/if}</div>
             <div>Proposal Item</div><div>{record.item_number || "-"}</div>
             <div>Topic</div><div>{record.subject || "-"}</div>

@@ -43,7 +43,8 @@
     }
   });
 
-  function signOut() {
+  async function signOut() {
+    try { await fetch("/api/admin/logout", { method: "POST" }); } catch {}
     try { localStorage.removeItem("admin"); } catch {}
     window.location.href = "/admin/login";
   }
@@ -622,6 +623,10 @@
   <div class="dash-head">
     <h2 class="title">Admin Dashboard</h2>
     <div class="dash-actions">
+      <a class="users-btn" href="/admin/submit" title="Upload a filing as POE admin (enter the org/CIK yourself)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        Submit a filing
+      </a>
       <a class="users-btn" href="/admin/users" title="Manage filer accounts and CIKs">Filers
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
       </a>

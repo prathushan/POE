@@ -38,7 +38,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 
-export const POST = async ({ request }) => {
+export const POST = async ({ request, cookies }) => {
   try {
     const { email, password } = await request.json();
 
@@ -57,6 +57,13 @@ export const POST = async ({ request }) => {
     if (password !== admin.password_hash) {
       return json({ message: 'Invalid password' }, { status: 401 });
     }
+
+    // Set a server-side admin session cookie so the server can recognise the admin
+    // (e.g. to accept admin uploads on /admin/submit) instead of trusting a
+    // client-set header. httpOnly so page scripts can't read/forge it.
+    cookies.set('admin', JSON.stringify({ id: admin.id, username: admin.username }), {
+      path: '/', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 60 * 60 * 12,
+    });
 
     return json({
       success: true,

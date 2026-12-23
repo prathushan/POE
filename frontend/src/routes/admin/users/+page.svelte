@@ -176,7 +176,8 @@
     }
   }
 
-  function signOut() {
+  async function signOut() {
+    try { await fetch("/api/admin/logout", { method: "POST" }); } catch {}
     try { localStorage.removeItem("admin"); } catch {}
     window.location.href = "/admin/login";
   }

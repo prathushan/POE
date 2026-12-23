@@ -3,6 +3,11 @@
 <script>
   import { onMount } from "svelte";
 
+  // Only reachable by a signed-in admin (server also enforces this on submit).
+  onMount(() => {
+    try { if (!localStorage.getItem("admin")) window.location.href = "/admin/login"; } catch {}
+  });
+
   // 🔥 Admin enters EVERYTHING manually
   let company_name = "";
   let company_cik = "";

@@ -29,6 +29,17 @@ export async function handle({ event, resolve }) {
   } else {
     event.locals.user = null;
   }
- 
+
+  // Server-side admin session (set by /api/admin/login). Kept separate from the
+  // filer `user` so the admin isn't treated as a filer elsewhere.
+  event.locals.isAdmin = false;
+  const adminCookie = event.cookies.get('admin');
+  if (adminCookie) {
+    try {
+      const a = JSON.parse(adminCookie);
+      if (a && a.id) event.locals.isAdmin = true;
+    } catch { /* ignore a malformed admin cookie */ }
+  }
+
   return resolve(event);
 }

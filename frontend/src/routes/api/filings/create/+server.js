@@ -39,7 +39,14 @@ export const POST = async ({ request, locals }) => {
     const form = await request.formData();
     const mode = form.get('mode') || 'standalone';
     const user = locals.user;
-    if (!user) return json({ message: 'Not authenticated' }, { status: 401 });
+    // Admins upload standalone exempt solicitations on behalf of organizations via
+    // the /admin/submit page. They have a server-verified admin session (locals.isAdmin,
+    // set in hooks from the admin cookie) but no filer session, so the filer identity
+    // comes from the form. Every other path still requires a signed-in filer.
+    const isAdmin = locals.isAdmin === true;
+    if (!user && !(isAdmin && mode === 'standalone')) {
+      return json({ message: 'Not authenticated' }, { status: 401 });
+    }
 
     // ─────────────────────────── NEW PROPOSAL ───────────────────────────
     if (mode === 'new') {
@@ -220,10 +227,27 @@ export const POST = async ({ request, locals }) => {
     const item_number = form.get('item_number') || null;
     const contact_name = form.get('contact_name') || null;
     const voluntary = form.get('voluntary_5m') === 'true';
-    const primary = form.get('primary_file');
+    // The admin page posts the PDF as `file`; the filer modal posts `primary_file`.
+    const primary = form.get('primary_file') || form.get('file');
     if (!def14a_link || !subject || !primary || primary.size === 0) {
       return json({ message: 'Missing required fields' }, { status: 400 });
     }
+
+    // Filer identity: a signed-in filer files under their own account; an admin files
+    // on behalf of an organization and types it on the form (company_name = the filer
+    // org, company_cik = its CIK), so the row isn't linked to a user account.
+    const filerName   = isAdmin ? (form.get('company_name')  || null) : user.org_name;
+    const filerCik    = isAdmin ? (form.get('company_cik')   || null) : user.cik;
+    const filerEmail  = isAdmin ? (form.get('contact_email') || null) : user.email;
+    const filerUserId = isAdmin ? null : user.id;
+    // Subject company shown as "Company": the admin enters it as memo_submitter
+    // ("Company Name"); a filer provides it as company_name on their own form.
+    const memoCompany = isAdmin ? (form.get('memo_submitter') || null) : company_name;
+
+    if (isAdmin && (!filerName || !filerCik || !filerEmail)) {
+      return json({ message: 'Organization name, CIK and email are required.' }, { status: 400 });
+    }
+
     const pdf = await saveFile(primary);
     await pool.query(
       `INSERT INTO filings
@@ -233,9 +257,9 @@ export const POST = async ({ request, locals }) => {
          pdf_s3_key, pdf_filename, subject, status)
        VALUES ($1,'exempt_solicitation',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'pending')`,
       [
-        'PX-' + Date.now(), user.org_name, user.cik, def14a_link, item_number,
-        user.id, user.org_name, user.cik, company_name,
-        contact_name || '-', user.cik, user.email, voluntary,
+        'PX-' + Date.now(), filerName, filerCik, def14a_link, item_number,
+        filerUserId, filerName, filerCik, memoCompany,
+        contact_name || '-', filerCik, filerEmail, voluntary,
         pdf.key, pdf.filename, subject,
       ]
     );

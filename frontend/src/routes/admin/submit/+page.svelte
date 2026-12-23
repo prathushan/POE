@@ -8,6 +8,12 @@
     try { if (!localStorage.getItem("admin")) window.location.href = "/admin/login"; } catch {}
   });
 
+  async function signOut() {
+    try { await fetch("/api/admin/logout", { method: "POST" }); } catch {}
+    try { localStorage.removeItem("admin"); } catch {}
+    window.location.href = "/admin/login";
+  }
+
   // 🔥 Admin enters EVERYTHING manually
   let company_name = "";
   let company_cik = "";
@@ -86,6 +92,17 @@
   <title>POE | Admin Submit Filing</title>
 </svelte:head>
 
+<div class="admin-bar">
+  <a class="ab-nav" href="/admin/dashboard">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    Dashboard
+  </a>
+  <div class="ab-right">
+    <a class="ab-link" href="/admin/users">Filers</a>
+    <button type="button" class="ab-link ab-btn" on:click={signOut}>Sign out</button>
+  </div>
+</div>
+
 <div class="auth-wrapper">
   <div class="auth-card">
     <div class="auth-logo">POE</div>
@@ -146,6 +163,27 @@
 </div>
 
 <style>
+  .admin-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    max-width: 1100px; margin: 0 auto; padding: 18px 20px 0;
+    font-family: var(--sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  }
+  .ab-right { display: flex; align-items: center; gap: 12px; }
+  .ab-nav {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--gold, #c9a84c); color: var(--blue, #1a3a5c);
+    border: none; border-radius: 6px; padding: 9px 15px;
+    font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .ab-nav:hover { background: #d4b45a; }
+  .ab-nav svg { flex: 0 0 auto; display: block; }
+  .ab-link {
+    font-size: 13px; font-weight: 600; color: var(--blue, #1a3a5c);
+    text-decoration: none; background: #fff; border: 1px solid #c9c4b8;
+    border-radius: 6px; padding: 8px 14px; cursor: pointer;
+  }
+  .ab-link:hover { background: #efe9dc; }
+
   .req {
     color: red;
   }

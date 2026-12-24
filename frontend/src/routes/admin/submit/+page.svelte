@@ -233,11 +233,13 @@
     align-items: flex-start;
     padding-top: 0;
   }
-  /* Only one .container on this page (wraps the header); drop its bottom padding
-     so the form card sits ~25px below the bar, like the dashboard's stat cards.
-     !important overrides the global @media (max-width:1200px) container rule. */
+  /* Match the dashboard's .container top padding (40px) on every screen size so
+     the "Submit a Filing" title isn't flush against the blue hero bar on desktop,
+     while keeping the bottom at 0 so the form card sits ~25px below the bar.
+     !important overrides both the base rule and the @media container rule. */
   .container {
-    padding-bottom: 0 !important;
+    padding: 40px 10px 0 !important;
+    background: var(--paper);
   }
 
   /* Admin page header — matches the dashboard's .dash-head (title + actions). */

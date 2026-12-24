@@ -132,14 +132,20 @@
   <title>POE | Admin Submit Filing</title>
 </svelte:head>
 
-<div class="admin-bar">
-  <a class="ab-nav" href="/admin/dashboard">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-    Dashboard
-  </a>
-  <div class="ab-right">
-    <a class="ab-link" href="/admin/users">Filers</a>
-    <button type="button" class="ab-link ab-btn" on:click={signOut}>Sign out</button>
+<div class="container">
+  <div class="header"></div>
+  <div class="dash-head">
+    <h2 class="title">Submit a Filing</h2>
+    <div class="dash-actions">
+      <a class="users-btn" href="/admin/dashboard" title="Back to the admin dashboard">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        Dashboard
+      </a>
+      <a class="users-btn" href="/admin/users" title="Manage filer accounts and CIKs">Filers
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </a>
+      <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
+    </div>
   </div>
 </div>
 
@@ -217,26 +223,34 @@
 </div>
 
 <style>
-  .admin-bar {
+  /* Admin page header — matches the dashboard's .dash-head (title + actions). */
+  .title {
+    font-size: 28px;
+    color: #1a3a5c;
+    font-family: "DM Serif Display", Georgia, serif;
+  }
+  .dash-head {
     display: flex; align-items: center; justify-content: space-between;
-    max-width: 1100px; margin: 0 auto; padding: 18px 20px 0;
-    font-family: var(--sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    gap: 12px; flex-wrap: wrap; margin-bottom: 25px;
   }
-  .ab-right { display: flex; align-items: center; gap: 12px; }
-  .ab-nav {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--gold, #c9a84c); color: var(--blue, #1a3a5c);
+  .dash-head .title { margin-bottom: 0 !important; }
+  .dash-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  /* Gold cross-nav buttons (Dashboard, Filers) — same as the dashboard CTA. */
+  .users-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--gold); color: var(--blue);
     border: none; border-radius: 6px; padding: 9px 15px;
-    font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: normal;
+    text-decoration: none; white-space: nowrap; cursor: pointer;
   }
-  .ab-nav:hover { background: #d4b45a; }
-  .ab-nav svg { flex: 0 0 auto; display: block; }
-  .ab-link {
-    font-size: 13px; font-weight: 600; color: var(--blue, #1a3a5c);
-    text-decoration: none; background: #fff; border: 1px solid #c9c4b8;
-    border-radius: 6px; padding: 8px 14px; cursor: pointer;
+  .users-btn svg { flex: 0 0 auto; display: block; }
+  .users-btn:hover { background: #d4b45a; }
+  .signout-btn {
+    background: none; border: 1px solid #c9c4b8; border-radius: 6px;
+    padding: 8px 14px; font-family: var(--sans); font-size: 13px; font-weight: 600;
+    color: #1a3a5c; cursor: pointer; white-space: nowrap;
   }
-  .ab-link:hover { background: #efe9dc; }
+  .signout-btn:hover { background: #efe9dc; }
 
   .req {
     color: red;

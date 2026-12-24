@@ -1,7 +1,12 @@
 <script>
   import "../app.css";
+  import { page } from "$app/stores";
   import SubmitFilingModal from "$lib/SubmitFilingModal.svelte";
   import NewsletterSignup from "$lib/NewsletterSignup.svelte";
+
+  // Admin pages have their own header/nav, so the public marketing header,
+  // "Submit a Filing" hero bar and footer are hidden on /admin/* routes.
+  const isAdminRoute = $derived($page.url.pathname.startsWith("/admin"));
 
   let showSubmit = $state(false);
 
@@ -89,6 +94,7 @@
   ></iframe>
 </noscript>
 <!-- HEADER -->
+{#if !isAdminRoute}
 <header>
   <div class="container header-main">
     <a href="/" class="logo-group">
@@ -145,6 +151,7 @@
     <div class="submit-bar-text">Submit a new shareholder proposal or attach documents to an existing one.</div>
   </div>
 </div>
+{/if}
 
 <slot />
 
@@ -153,6 +160,7 @@
 {/if}
 
 <!-- FOOTER -->
+{#if !isAdminRoute}
 <footer>
   <div class="container">
     <div class="footer-grid">
@@ -240,6 +248,7 @@
     </div>
   </div>
 </footer>
+{/if}
 
 <style>
   /* Match the other nav links (.header-nav a) exactly */

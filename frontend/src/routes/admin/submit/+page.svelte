@@ -223,6 +223,23 @@
 </div>
 
 <style>
+  /* Flatten the shared login-style wrapper so this admin page matches the
+     dashboard: flat paper background (no gradient band) and the card sits just
+     below the header instead of being vertically centered. Scoped to this page,
+     so /login and /signup keep their original centered treatment. */
+  .auth-wrapper {
+    background: none;
+    min-height: 0;
+    align-items: flex-start;
+    padding-top: 0;
+  }
+  /* Only one .container on this page (wraps the header); drop its bottom padding
+     so the form card sits ~25px below the bar, like the dashboard's stat cards.
+     !important overrides the global @media (max-width:1200px) container rule. */
+  .container {
+    padding-bottom: 0 !important;
+  }
+
   /* Admin page header — matches the dashboard's .dash-head (title + actions). */
   .title {
     font-size: 28px;

@@ -2,6 +2,7 @@
 
 <script>
   import { onMount } from "svelte";
+  import { TOPICS } from "$lib/topics.js";
 
   // Only reachable by a signed-in admin (server also enforces this on submit).
   onMount(() => {
@@ -22,7 +23,8 @@
 
   let def14a_link = "";
   let item_number = "";
-  let subject = "";
+  let subject = $state("");       // runes mode: $state so the "Other" box toggles reactively
+  let subject_other = $state(""); // free-text topic, used when subject === "Other"
   let memo_submitter = "";
 
   let file = null;
@@ -39,6 +41,12 @@
       alert("Required fields missing");
       return;
     }
+    // When "Other" is chosen, the real topic comes from the describe box.
+    if (subject === "Other" && !subject_other.trim()) {
+      alert("Please describe the proposal topic");
+      return;
+    }
+    const topic = subject === "Other" ? subject_other.trim() : subject;
 
     // 🔥 Fix link
     if (def14a_link && !def14a_link.startsWith("http")) {
@@ -59,7 +67,7 @@
 
     formData.append("def14a_link", def14a_link);
     formData.append("item_number", item_number);
-    formData.append("subject", subject);
+    formData.append("subject", topic);
     formData.append("memo_submitter", memo_submitter);
     formData.append("file", file);
 
@@ -133,7 +141,13 @@
     <input bind:value={item_number} placeholder="Optional item number" />
 
     <label>Proposal Topic <span class="req">*</span></label>
-    <input bind:value={subject} placeholder="Proposal topic" />
+    <select bind:value={subject}>
+      <option value="" disabled selected>Select a topic</option>
+      {#each TOPICS as t}<option value={t}>{t}</option>{/each}
+    </select>
+    {#if subject === "Other"}
+      <input style="margin-top:10px" bind:value={subject_other} placeholder="Describe the topic" />
+    {/if}
 
     <label>Upload Proxy Memo PDF <span class="req">*</span></label>
     <input type="file" on:change={handleFile} />
@@ -186,6 +200,20 @@
 
   .req {
     color: red;
+  }
+
+  /* Match the Proposal Topic <select> to the card's text inputs. */
+  .auth-card select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: #000;
+    margin-bottom: 4px;
   }
 
   .checkbox-group {

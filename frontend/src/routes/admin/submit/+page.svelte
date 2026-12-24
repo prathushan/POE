@@ -32,18 +32,50 @@
   let legal_agree = false;
   let terms_agree = false;
 
+  // Per-field validation errors, shown inline under each field.
+  let errors = $state({});
+
+  function clearErr(k) {
+    if (errors[k]) { delete errors[k]; errors = { ...errors }; }
+  }
+
   function handleFile(e) {
     file = e.target.files[0];
+    clearErr("file");
+  }
+
+  // Build the errors map for every required field; returns true when valid.
+  function validate() {
+    const e = {};
+    if (!company_name.trim()) e.company_name = "Organization name is required";
+
+    const cik = company_cik.trim();
+    if (!cik) e.company_cik = "Organization CIK is required";
+    else if (!/^\d{1,10}$/.test(cik)) e.company_cik = "CIK must be numbers only, 10 digits or fewer";
+
+    const email = contact_email.trim();
+    if (!email) e.contact_email = "Email is required";
+    else if (!/^\S+@\S+\.\S+$/.test(email)) e.contact_email = "Enter a valid email address";
+
+    if (!memo_submitter.trim()) e.memo_submitter = "Company name is required";
+    if (!def14a_link.trim()) e.def14a_link = "Proxy statement link is required";
+
+    if (!subject) e.subject = "Select a proposal topic";
+    else if (subject === "Other" && !subject_other.trim()) e.subject_other = "Describe the topic";
+
+    if (!file) e.file = "Upload the proxy memo PDF";
+
+    errors = e;
+    return Object.keys(e).length === 0;
   }
 
   async function submitFiling() {
-    if (!company_name || !company_cik || !contact_email || !def14a_link || !subject || !file) {
-      alert("Required fields missing");
-      return;
-    }
-    // When "Other" is chosen, the real topic comes from the describe box.
-    if (subject === "Other" && !subject_other.trim()) {
-      alert("Please describe the proposal topic");
+    if (!validate()) {
+      // Jump to the first field with an error so the admin sees what's missing.
+      setTimeout(() => {
+        const el = document.querySelector(".auth-card .field-error, .auth-card .err-msg");
+        if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 0);
       return;
     }
     const topic = subject === "Other" ? subject_other.trim() : subject;
@@ -119,38 +151,46 @@
 
     <!-- 🔥 ADMIN FIELDS -->
     <label>Organization Name <span class="req">*</span></label>
-    <input bind:value={company_name} placeholder="Enter Organization Name" />
+    <input class:field-error={errors.company_name} bind:value={company_name} on:input={() => clearErr("company_name")} placeholder="Enter Organization Name" />
+    {#if errors.company_name}<small class="err-msg">{errors.company_name}</small>{/if}
 
     <label>Organization CIK <span class="req">*</span></label>
-    <input bind:value={company_cik} placeholder="Enter CIK" />
+    <input class:field-error={errors.company_cik} bind:value={company_cik} on:input={() => clearErr("company_cik")} placeholder="Enter CIK" />
+    {#if errors.company_cik}<small class="err-msg">{errors.company_cik}</small>{/if}
 
     <label>Email <span class="req">*</span></label>
-    <input bind:value={contact_email} placeholder="Enter Email" />
+    <input class:field-error={errors.contact_email} bind:value={contact_email} on:input={() => clearErr("contact_email")} placeholder="Enter Email" />
+    {#if errors.contact_email}<small class="err-msg">{errors.contact_email}</small>{/if}
 
     <label>Contact Name</label>
     <input bind:value={contact_name} placeholder="Enter Contact Name" />
 
     <!-- EXISTING FIELDS -->
     <label>Company Name <span class="req">*</span></label>
-    <input bind:value={memo_submitter} placeholder="Enter Company Name" />
+    <input class:field-error={errors.memo_submitter} bind:value={memo_submitter} on:input={() => clearErr("memo_submitter")} placeholder="Enter Company Name" />
+    {#if errors.memo_submitter}<small class="err-msg">{errors.memo_submitter}</small>{/if}
 
     <label>Company Proxy Statement Link (DEF14A) <span class="req">*</span></label>
-    <input bind:value={def14a_link} placeholder="SEC filing link" />
+    <input class:field-error={errors.def14a_link} bind:value={def14a_link} on:input={() => clearErr("def14a_link")} placeholder="SEC filing link" />
+    {#if errors.def14a_link}<small class="err-msg">{errors.def14a_link}</small>{/if}
 
     <label>Item Number</label>
     <input bind:value={item_number} placeholder="Optional item number" />
 
     <label>Proposal Topic <span class="req">*</span></label>
-    <select bind:value={subject}>
+    <select class:field-error={errors.subject} bind:value={subject} on:change={() => clearErr("subject")}>
       <option value="" disabled selected>Select a topic</option>
       {#each TOPICS as t}<option value={t}>{t}</option>{/each}
     </select>
+    {#if errors.subject}<small class="err-msg">{errors.subject}</small>{/if}
     {#if subject === "Other"}
-      <input style="margin-top:10px" bind:value={subject_other} placeholder="Describe the topic" />
+      <input style="margin-top:10px" class:field-error={errors.subject_other} bind:value={subject_other} on:input={() => clearErr("subject_other")} placeholder="Describe the topic" />
+      {#if errors.subject_other}<small class="err-msg">{errors.subject_other}</small>{/if}
     {/if}
 
     <label>Upload Proxy Memo PDF <span class="req">*</span></label>
-    <input type="file" on:change={handleFile} />
+    <input class:field-error={errors.file} type="file" on:change={handleFile} />
+    {#if errors.file}<small class="err-msg">{errors.file}</small>{/if}
 
     <!-- CHECKBOXES -->
     <!-- <div class="checkbox-group">
@@ -200,6 +240,19 @@
 
   .req {
     color: red;
+  }
+
+  /* Inline validation: red border on the offending field + a message below it. */
+  .auth-card input.field-error,
+  .auth-card select.field-error {
+    border-color: #d33;
+    background: #fff7f7;
+  }
+  .err-msg {
+    display: block;
+    color: #d33;
+    font-size: 12px;
+    margin: 2px 0 6px;
   }
 
   /* Match the Proposal Topic <select> to the card's text inputs. */

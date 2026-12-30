@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import AdminNav from "$lib/AdminNav.svelte";
 
   let loading = $state(true);
   let enabled = $state(false);
@@ -120,16 +121,7 @@
 <svelte:head><title>POE | Admin Security</title></svelte:head>
 
 <div class="container">
-  <div class="dash-head">
-    <h2 class="title">Admin Security</h2>
-    <div class="dash-actions">
-      <a class="users-btn" href="/admin/dashboard">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-        Dashboard
-      </a>
-      <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
-    </div>
-  </div>
+  <AdminNav title="Admin Security" />
 
   <div class="card">
     <div class="card-head">

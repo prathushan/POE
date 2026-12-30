@@ -3,6 +3,7 @@
 <script>
   import { onMount } from "svelte";
   import { TOPICS } from "$lib/topics.js";
+  import AdminNav from "$lib/AdminNav.svelte";
 
   // Only reachable by a signed-in admin (server also enforces this on submit).
   onMount(() => {
@@ -134,19 +135,7 @@
 
 <div class="container">
   <div class="header"></div>
-  <div class="dash-head">
-    <h2 class="title">Submit a Filing</h2>
-    <div class="dash-actions">
-      <a class="users-btn" href="/admin/dashboard" title="Back to the admin dashboard">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-        Dashboard
-      </a>
-      <a class="users-btn" href="/admin/users" title="Manage filer accounts and CIKs">Filers
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-      </a>
-      <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
-    </div>
-  </div>
+  <AdminNav title="Submit a Filing" />
 </div>
 
 <div class="auth-wrapper">

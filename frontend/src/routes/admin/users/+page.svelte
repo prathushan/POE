@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import AdminNav from "$lib/AdminNav.svelte";
 
   let adminUser = $state(null);
   let users = $state([]);
@@ -195,16 +196,7 @@
 
 <div class="container">
   <div class="header"></div>
-  <div class="dash-head">
-    <h2 class="title">Filer Accounts</h2>
-    <div class="dash-actions">
-      <a class="btn-nav" href="/admin/dashboard">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-        Dashboard
-      </a>
-      <button type="button" class="btn btn-ghost" on:click={signOut}>Sign out</button>
-    </div>
-  </div>
+  <AdminNav title="Filer Accounts" />
 
   <p class="sub">
     Open <b>Edit</b> on any account to see its details and manage the CIK or verification status.

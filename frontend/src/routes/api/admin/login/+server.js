@@ -36,11 +36,19 @@
 // };
 
 import { json } from '@sveltejs/kit';
+import bcrypt from 'bcryptjs';
 import pool from '$lib/server/db';
 import { signSession, sessionCookieOpts } from '$lib/server/session';
+import { rateLimit } from '$lib/server/rateLimit';
 
-export const POST = async ({ request, cookies }) => {
+export const POST = async ({ request, cookies, getClientAddress }) => {
   try {
+    // Login protection: throttle attempts per IP to blunt brute-forcing.
+    const ip = getClientAddress();
+    if (!rateLimit('admin-login:' + ip, { max: 10, windowMs: 15 * 60 * 1000 })) {
+      return json({ message: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 });
+    }
+
     const { email, password } = await request.json();
 
     const result = await pool.query(
@@ -48,20 +56,30 @@ export const POST = async ({ request, cookies }) => {
       [email]
     );
 
-    if (result.rows.length === 0) {
-      return json({ message: 'Admin not found' }, { status: 401 });
-    }
+    // Generic message (don't reveal whether the username exists).
+    const invalid = () => json({ message: 'Invalid username or password.' }, { status: 401 });
+
+    if (result.rows.length === 0) return invalid();
 
     const admin = result.rows[0];
+    const stored = admin.password_hash || '';
 
-    // 🔥 TEMP: plain text comparison (same as your logic)
-    if (password !== admin.password_hash) {
-      return json({ message: 'Invalid password' }, { status: 401 });
+    let ok = false;
+    if (stored.startsWith('$2')) {
+      // Already a bcrypt hash.
+      ok = await bcrypt.compare(password, stored);
+    } else {
+      // Legacy plain-text password: verify, then transparently upgrade to a hash
+      // so it's never stored in the clear again.
+      ok = password === stored;
+      if (ok) {
+        const newHash = await bcrypt.hash(password, 10);
+        await pool.query('UPDATE admin_users SET password_hash = $1 WHERE id = $2', [newHash, admin.id]);
+      }
     }
+    if (!ok) return invalid();
 
-    // Set a server-side admin session cookie so the server can recognise the admin
-    // (e.g. to accept admin uploads on /admin/submit) instead of trusting a
-    // client-set header. httpOnly so page scripts can't read/forge it.
+    // Set a signed server-side admin session cookie.
     cookies.set('admin', signSession({ id: admin.id, username: admin.username }), sessionCookieOpts(60 * 60 * 12));
 
     return json({

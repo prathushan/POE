@@ -1,32 +1,11 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
-import fs from 'fs';
-import path from 'path';
-
-// MUST match the filer create endpoint: on staging/prod set UPLOAD_DIR to a
-// persistent path OUTSIDE the repo (e.g. /home/ubuntu/poe-uploads-prod) that nginx
-// serves at /uploads/. Hardcoding 'static/uploads' made admin-attached PDFs 404 on
-// production (nginx serves /uploads/ from the external dir, not the repo) and get
-// wiped on every `git reset --hard` deploy. Defaults to static/uploads for dev.
-const UPLOAD_DIR = process.env.UPLOAD_DIR || 'static/uploads';
-
-// Save an uploaded File and return { key, filename }. The key is always the stable
-// URL path (uploads/<filename>), independent of the physical directory, so it is
-// served by src/routes/uploads/[...file] regardless of UPLOAD_DIR.
-async function saveFile(file) {
-  if (!file || typeof file === 'string' || file.size === 0) return { key: null, filename: null };
-  if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const filename = Date.now() + '-' + file.name;
-  const filepath = path.join(UPLOAD_DIR, filename);
-  const buf = await file.arrayBuffer();
-  fs.writeFileSync(filepath, Buffer.from(buf));
-  return { key: 'uploads/' + filename, filename };
-}
+import { savePdf as saveFile, UploadError } from '$lib/server/uploads';
+import { requireAdmin } from '$lib/server/session';
 
 // Admin-only: attach a no-action or exempt solicitation to ANY proposal (not
 // restricted to the original filer). Inherits company/filer info from the parent
 // proposal, publishes immediately (status 'approved'), and sets the parent flag.
-import { requireAdmin } from '$lib/server/session';
 export const POST = async ({ request, locals }) => {
   const denied = requireAdmin(locals); if (denied) return denied;
   try {
@@ -100,6 +79,7 @@ export const POST = async ({ request, locals }) => {
 
     return json({ message: 'Invalid mode' }, { status: 400 });
   } catch (err) {
+    if (err instanceof UploadError) return json({ message: err.message }, { status: 400 });
     console.log('ADMIN ATTACH ERROR:', err);
     return json({ message: err.message || 'Server error' }, { status: 500 });
   }

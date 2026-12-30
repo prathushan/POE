@@ -1,22 +1,7 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 import { submittedDateRequiredError } from '$lib/validateDates.js';
-import fs from 'fs';
-import path from 'path';
-
-const UPLOAD_DIR = 'static/uploads';
-
-// Save an optional replacement PDF; returns { key, filename } or nulls.
-function saveFile(file) {
-  if (!file || typeof file === 'string' || file.size === 0) return Promise.resolve({ key: null, filename: null });
-  if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const filename = Date.now() + '-' + file.name;
-  const filepath = path.join(UPLOAD_DIR, filename);
-  return file.arrayBuffer().then((buf) => {
-    fs.writeFileSync(filepath, Buffer.from(buf));
-    return { key: filepath.replace('static/', ''), filename };
-  });
-}
+import { savePdf as saveFile, UploadError } from '$lib/server/uploads';
 
 // Round-2 §7/§8: a filer edits one of their own submitted proposals.
 // Updates in place (status unchanged) and reflects on the front end + admin.
@@ -76,6 +61,7 @@ export const POST = async ({ request, locals }) => {
     );
     return json({ success: true });
   } catch (err) {
+    if (err instanceof UploadError) return json({ message: err.message }, { status: 400 });
     console.log('UPDATE-PROPOSAL ERROR:', err);
     return json({ message: 'Server error' }, { status: 500 });
   }

@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 import { sendMail } from '$lib/server/mail';
 import { env } from '$env/dynamic/private';
+import { rateLimit } from '$lib/server/rateLimit';
 
 const esc = (s) =>
   String(s ?? '')
@@ -12,11 +13,16 @@ const esc = (s) =>
 
 // Public "Report an issue with this filing": emails the POE administrator
 // address (the Contact email on the About page) with the reporter's message.
-export const POST = async ({ request, url }) => {
+export const POST = async ({ request, url, getClientAddress }) => {
   try {
+    // Public endpoint that sends email — throttle per IP to prevent spam/abuse.
+    if (!rateLimit('report-issue:' + getClientAddress(), { max: 5, windowMs: 60 * 60 * 1000 })) {
+      return json({ message: 'Too many reports. Please try again later.' }, { status: 429 });
+    }
+
     const { id, message } = await request.json();
-    const trimmed = (message || '').trim();
-    if (!id) return json({ message: 'Missing filing id' }, { status: 400 });
+    const trimmed = (message || '').trim().slice(0, 5000); // cap length
+    if (!id || !/^\d+$/.test(String(id))) return json({ message: 'Missing or invalid filing id' }, { status: 400 });
     if (!trimmed) return json({ message: 'Please enter a message.' }, { status: 400 });
 
     // Context for the admin: which filing this is about.

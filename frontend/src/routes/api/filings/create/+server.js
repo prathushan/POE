@@ -3,14 +3,7 @@ import pool from '$lib/server/db';
 import { sendMail } from '$lib/server/mail';
 import { submittedDateError, submittedDateRequiredError } from '$lib/validateDates.js';
 import { env } from '$env/dynamic/private';
-import fs from 'fs';
-import path from 'path';
-
-// Where uploaded files are written. On staging/prod set UPLOAD_DIR to a
-// persistent path OUTSIDE the repo (e.g. /var/poe/uploads) so a redeploy
-// (`git reset --hard`) can't wipe files uploaded through the live site — the
-// cause of broken 📄 links after deploys. Defaults to static/uploads for dev.
-const UPLOAD_DIR = process.env.UPLOAD_DIR || 'static/uploads';
+import { savePdf as saveFile, UploadError } from '$lib/server/uploads';
 
 // Escape user-supplied text before placing it into an HTML email.
 const esc = (s) =>
@@ -19,20 +12,6 @@ const esc = (s) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-
-// Save an uploaded File and return { key, filename }. The key is always the
-// stable URL path (uploads/<filename>), independent of the physical directory,
-// so it is served by src/routes/uploads/[...file] regardless of UPLOAD_DIR.
-function saveFile(file) {
-  if (!file || typeof file === 'string' || file.size === 0) return { key: null, filename: null };
-  if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const filename = Date.now() + '-' + file.name;
-  const filepath = path.join(UPLOAD_DIR, filename);
-  return file.arrayBuffer().then((buf) => {
-    fs.writeFileSync(filepath, Buffer.from(buf));
-    return { key: 'uploads/' + filename, filename };
-  });
-}
 
 export const POST = async ({ request, locals }) => {
   try {
@@ -265,6 +244,7 @@ export const POST = async ({ request, locals }) => {
     );
     return json({ success: true, filing_type: 'exempt_solicitation' });
   } catch (err) {
+    if (err instanceof UploadError) return json({ message: err.message }, { status: 400 });
     console.log('CREATE ERROR:', err);
     return json({ message: err.message || 'Server error' }, { status: 500 });
   }

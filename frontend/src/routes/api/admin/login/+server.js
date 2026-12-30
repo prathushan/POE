@@ -40,6 +40,7 @@ import bcrypt from 'bcryptjs';
 import pool from '$lib/server/db';
 import { signSession, sessionCookieOpts } from '$lib/server/session';
 import { rateLimit } from '$lib/server/rateLimit';
+import { verifyTOTP } from '$lib/server/totp';
 
 export const POST = async ({ request, cookies, getClientAddress }) => {
   try {
@@ -49,7 +50,7 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
       return json({ message: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 });
     }
 
-    const { email, password } = await request.json();
+    const { email, password, token } = await request.json();
 
     const result = await pool.query(
       'SELECT * FROM admin_users WHERE username = $1',
@@ -78,6 +79,15 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
       }
     }
     if (!ok) return invalid();
+
+    // MFA: if enabled for this admin, a valid authenticator code is required
+    // before a session is issued.
+    if (admin.mfa_enabled) {
+      if (!token) return json({ mfaRequired: true }, { status: 200 });
+      if (!verifyTOTP(admin.mfa_secret, token)) {
+        return json({ message: 'Invalid authentication code.' }, { status: 401 });
+      }
+    }
 
     // Set a signed server-side admin session cookie.
     cookies.set('admin', signSession({ id: admin.id, username: admin.username }), sessionCookieOpts(60 * 60 * 12));

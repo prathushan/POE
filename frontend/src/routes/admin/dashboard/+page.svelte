@@ -630,6 +630,10 @@
       <a class="users-btn" href="/admin/users" title="Manage filer accounts and CIKs">Filers
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
       </a>
+      <a class="users-btn" href="/admin/security" title="Two-factor authentication for the admin login">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Security
+      </a>
       <button type="button" class="export-btn" on:click={exportExcel} disabled={exporting} title="Download all filings as a spreadsheet (opens in Excel)">{exporting ? "Preparing…" : "⬇ Export to Excel"}</button>
       <button type="button" class="signout-btn" on:click={signOut}>Sign out</button>
     </div>

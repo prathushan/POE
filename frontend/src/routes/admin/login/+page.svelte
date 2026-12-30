@@ -2,7 +2,9 @@
 <script>
   let email = $state('');
   let password = $state('');
-  let message = $state('');      // inline error / validation message
+  let token = $state('');          // authenticator code (only when MFA is on)
+  let mfaRequired = $state(false); // server told us this admin needs a code
+  let message = $state('');        // inline error / validation message
   let submitting = $state(false);
 
   async function login() {
@@ -11,16 +13,29 @@
       message = 'Please enter both your username and password.';
       return;
     }
+    if (mfaRequired && !/^\d{6}$/.test(token.trim())) {
+      message = 'Enter the 6-digit code from your authenticator app.';
+      return;
+    }
 
     submitting = true;
     try {
+      const body = { email, password };
+      if (mfaRequired) body.token = token.trim();
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify(body)
       });
 
       const data = await res.json();
+
+      // Correct password, but this admin has MFA on → ask for the code.
+      if (res.ok && data.mfaRequired) {
+        mfaRequired = true;
+        message = 'Enter the 6-digit code from your authenticator app.';
+        return;
+      }
 
       if (res.ok) {
         localStorage.setItem('admin', JSON.stringify(data.admin));
@@ -59,16 +74,29 @@
       type="password"
       placeholder="Enter password"
       bind:value={password}
+      disabled={mfaRequired}
       on:keydown={(e) => e.key === 'Enter' && login()}
       on:input={() => (message = '')}
     />
+
+    {#if mfaRequired}
+      <input
+        inputmode="numeric"
+        maxlength="6"
+        autocomplete="one-time-code"
+        placeholder="6-digit authenticator code"
+        bind:value={token}
+        on:keydown={(e) => e.key === 'Enter' && login()}
+        on:input={() => (message = '')}
+      />
+    {/if}
 
     {#if message}
       <p class="auth-error">{message}</p>
     {/if}
 
     <button class="btn-auth" on:click={login} disabled={submitting}>
-      {submitting ? 'SIGNING IN…' : 'SIGN IN'}
+      {submitting ? 'SIGNING IN…' : mfaRequired ? 'VERIFY' : 'SIGN IN'}
     </button>
 
     <!-- <p class="hint">Use: admin / admin123</p> -->

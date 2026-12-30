@@ -26,7 +26,9 @@ async function saveFile(file) {
 // Admin-only: attach a no-action or exempt solicitation to ANY proposal (not
 // restricted to the original filer). Inherits company/filer info from the parent
 // proposal, publishes immediately (status 'approved'), and sets the parent flag.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const form = await request.formData();
     const mode = form.get('mode'); // 'no_action' | 'exempt'

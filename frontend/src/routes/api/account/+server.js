@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import pool from '$lib/server/db';
 import { sendMail } from '$lib/server/mail';
+import { signSession, sessionCookieOpts } from '$lib/server/session';
 
 // Account Settings updates for the signed-in user (their OWN account only).
 // One POST with an `action`:
@@ -27,9 +28,9 @@ export const POST = async ({ request, locals, cookies }) => {
 
     // Refresh the session cookie so the header/menu stay in sync after a change.
     const refreshCookie = (u) => {
-      cookies.set('user', JSON.stringify({
+      cookies.set('user', signSession({
         id: u.id, org_name: u.org_name, cik: u.cik, email: u.email, contact_name: u.contact_name,
-      }), { path: '/', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 60 * 60 * 24 });
+      }), sessionCookieOpts(60 * 60 * 24));
     };
 
     // ───────────────── ORGANIZATION (name / CIK) → admin review ─────────────────

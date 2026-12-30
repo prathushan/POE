@@ -81,7 +81,8 @@ import bcrypt from 'bcryptjs';
 import pool from '$lib/server/db';
 
 import { json } from '@sveltejs/kit';
- 
+import { signSession, sessionCookieOpts } from '$lib/server/session';
+
 export const POST = async ({ request, cookies }) => {
 
   try {
@@ -128,23 +129,17 @@ cookies.set('user', '', {
   expires: new Date(0)
 });
  
-// ✅ SET NEW COOKIE
+// ✅ SET NEW COOKIE (signed)
 cookies.set(
   'user',
-  JSON.stringify({
+  signSession({
     id: user.id,
     org_name: user.org_name,
     cik: user.cik,
     email: user.email,
     contact_name: user.contact_name
   }),
-  {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: false,
-    maxAge: 60 * 60 * 24
-  }
+  sessionCookieOpts(60 * 60 * 24)
 );
  
     // ✅ Still return user (optional but useful)

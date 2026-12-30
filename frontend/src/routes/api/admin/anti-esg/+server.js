@@ -3,7 +3,9 @@ import pool from '$lib/server/db';
 
 // Admin toggle: flag/unflag a proposal as an "Anti-ESG Resolution" (used to
 // identify anti-ESG proposals for Proxy Preview). Saves immediately on change.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, anti_esg } = await request.json();
     if (!id) return json({ message: 'Missing filing id' }, { status: 400 });

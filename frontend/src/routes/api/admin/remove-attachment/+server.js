@@ -5,7 +5,9 @@ import pool from '$lib/server/db';
 // attached to a proposal. The attachment is a child row (proposal_id → parent);
 // removing it soft-deletes that child row and recomputes the parent proposal's
 // Yes/No flags. The parent proposal itself is never deleted.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id } = await request.json();
     if (!id) return json({ message: 'Missing id' }, { status: 400 });

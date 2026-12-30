@@ -9,7 +9,9 @@ import { normalizeCik } from '$lib/cik.js';
 // value unless the admin edits each one on the proposal. Blank CIK is allowed.
 // Verification status is left untouched — that stays a separate admin action.
 // CIK changes are stamped (who/when) and logged in cik_change_log.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, cik, org_name, changed_by } = await request.json();
     if (!id) return json({ message: 'Missing user id' }, { status: 400 });

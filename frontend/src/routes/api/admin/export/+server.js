@@ -39,7 +39,9 @@ const BOOL_KEYS = new Set([
   'anti_esg', 'proxy_preview_interest',
 ]);
 
-export const GET = async () => {
+import { requireAdmin } from '$lib/server/session';
+export const GET = async ({ locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const result = await pool.query(`
       SELECT id, filing_type, status, company_name, company_cik, filer_name, filer_cik,

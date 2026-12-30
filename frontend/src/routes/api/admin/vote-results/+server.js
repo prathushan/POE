@@ -4,7 +4,9 @@ import pool from '$lib/server/db';
 // Admin-only: record post-AGM vote results on a shareholder proposal.
 // Hidden from the public submission form and index at launch (scope §5) — this
 // endpoint just persists the three percentages so admin can enter them now.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, vote_for, vote_against, vote_abstain } = await request.json();
     if (!id) return json({ message: 'Missing id' }, { status: 400 });

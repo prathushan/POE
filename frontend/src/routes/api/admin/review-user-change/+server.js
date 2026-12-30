@@ -7,7 +7,9 @@ import pool from '$lib/server/db';
 //   approve -> apply the pending values to the live account, mark it verified,
 //              clear the pending flags, and log any CIK change (who/when + old value)
 //   reject  -> discard the pending values; the live account is unchanged
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, action, field, changed_by } = await request.json();
     if (!id) return json({ message: 'Missing user id' }, { status: 400 });

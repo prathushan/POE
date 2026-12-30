@@ -5,7 +5,9 @@ import pool from '$lib/server/db';
 // admin-uploaded filings that aren't linked to a filer account (filer_user_id IS
 // NULL), so they can still show the verified badge publicly. The public badge is
 // "this flag OR the linked account verified" — see api/filings/public.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, verified } = await request.json();
     if (!id) return json({ message: 'Missing filing id' }, { status: 400 });

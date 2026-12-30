@@ -3,7 +3,9 @@ import pool from '$lib/server/db';
 
 // Admin: set (or clear) the "Proxy Preview" article link shown in the Written
 // Materials section of a proposal. An empty/blank url clears it.
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, url } = await request.json();
     if (!id) return json({ message: 'Missing filing id' }, { status: 400 });

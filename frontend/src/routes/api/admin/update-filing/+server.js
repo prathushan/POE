@@ -3,7 +3,9 @@ import pool from '$lib/server/db';
 import { submittedDateError } from '$lib/validateDates.js';
 import { normalizeCik } from '$lib/cik.js';
 
-export const POST = async ({ request }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const data = await request.json();
 

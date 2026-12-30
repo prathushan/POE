@@ -4,7 +4,9 @@ import pool from '$lib/server/db';
 // Admin Portal → Users: list filer accounts so an admin can correct an
 // organization CIK after sign-up (2.2 Add-on 3). Filers can't edit their own
 // CIK; they email POE and the admin changes it here.
-export const GET = async ({ setHeaders }) => {
+import { requireAdmin } from '$lib/server/session';
+export const GET = async ({ setHeaders, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   // Never serve a cached copy — the admin reloads this right after editing a CIK or
   // approving a change and must see the fresh values, not the page-load snapshot.
   setHeaders({ 'cache-control': 'no-store' });

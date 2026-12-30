@@ -14,32 +14,18 @@
 //   return resolve(event);
 //}
 
-export async function handle({ event, resolve }) {
-  const cookie = event.cookies.get('user');
- 
-  console.log("HOOK COOKIE:", cookie); // 🔍 debug
- 
-  if (cookie) {
-    try {
-      event.locals.user = JSON.parse(cookie);
-    } catch (e) {
-      console.log("PARSE ERROR:", e);
-      event.locals.user = null;
-    }
-  } else {
-    event.locals.user = null;
-  }
+import { readSession } from '$lib/server/session';
 
-  // Server-side admin session (set by /api/admin/login). Kept separate from the
-  // filer `user` so the admin isn't treated as a filer elsewhere.
-  event.locals.isAdmin = false;
-  const adminCookie = event.cookies.get('admin');
-  if (adminCookie) {
-    try {
-      const a = JSON.parse(adminCookie);
-      if (a && a.id) event.locals.isAdmin = true;
-    } catch { /* ignore a malformed admin cookie */ }
-  }
+export async function handle({ event, resolve }) {
+  // Verify the signed `user` cookie. A tampered/forged cookie fails the HMAC
+  // check and readSession returns null (treated as logged out).
+  event.locals.user = readSession(event.cookies.get('user'));
+
+  // Server-side admin session (set by /api/admin/login), also signed. Kept
+  // separate from the filer `user` so the admin isn't treated as a filer.
+  const admin = readSession(event.cookies.get('admin'));
+  event.locals.admin = admin && admin.id ? admin : null;
+  event.locals.isAdmin = !!event.locals.admin;
 
   return resolve(event);
 }

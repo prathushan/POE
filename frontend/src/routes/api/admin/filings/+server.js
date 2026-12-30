@@ -36,7 +36,9 @@
 import { json } from '@sveltejs/kit';
 import pool from '$lib/server/db';
 
-export const GET = async () => {
+import { requireAdmin } from '$lib/server/session';
+export const GET = async ({ locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const result = await pool.query(`
       SELECT

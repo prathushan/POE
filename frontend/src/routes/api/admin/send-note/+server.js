@@ -14,7 +14,9 @@ const esc = (s) =>
 // and emails it to the respective filer. Status is NOT changed here (Approve/
 // Reject stay separate). If SMTP isn't configured the note is still saved and
 // `sent:false` comes back so the UI can say so.
-export const POST = async ({ request, url }) => {
+import { requireAdmin } from '$lib/server/session';
+export const POST = async ({ request, url, locals }) => {
+  const denied = requireAdmin(locals); if (denied) return denied;
   try {
     const { id, note } = await request.json();
 

@@ -17,10 +17,36 @@
   let disableCode = $state("");
   let showDisable = $state(false);
 
+  // Security activity log
+  let events = $state([]);
+  let summary = $state(null);
+  let eventsLoading = $state(true);
+
   onMount(async () => {
     try { if (!localStorage.getItem("admin")) { window.location.href = "/admin/login"; return; } } catch {}
     await refreshStatus();
+    await loadEvents();
   });
+
+  async function loadEvents() {
+    eventsLoading = true;
+    try {
+      const r = await fetch("/api/admin/security-events?limit=50");
+      if (r.ok) { const d = await r.json(); events = d.events || []; summary = d.summary || null; }
+    } catch {}
+    eventsLoading = false;
+  }
+
+  const EVENT_LABEL = {
+    admin_login_success: "Login",
+    admin_login_failed: "Failed login",
+    admin_login_locked: "Lockout",
+    admin_action: "Admin action",
+    filer_login_failed: "Filer failed login",
+  };
+  const prettyEvent = (t) => EVENT_LABEL[t] || t;
+  const prettyPath = (p) => (p || "").replace("/api/admin/", "").replace(/\/$/, "");
+  function fmtWhen(s) { try { return new Date(s).toLocaleString(); } catch { return s; } }
 
   async function refreshStatus() {
     loading = true;
@@ -199,6 +225,42 @@
       {#if message}<p class="msg ok-msg">{message}</p>{/if}
     </div>
   </div>
+
+  <!-- Recent security activity -->
+  <div class="card log-card">
+    <div class="card-head">
+      <div class="shield"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
+      <div class="card-head-text">
+        <h3>Recent security activity</h3>
+        <p class="sub">Admin logins, failed attempts, lockouts and admin actions.</p>
+      </div>
+      {#if summary}
+        <span class="pill" class:pill-alert={Number(summary.locked_24h) > 0}>{summary.failed_24h} failed · {summary.locked_24h} locked (24h)</span>
+      {/if}
+    </div>
+    <div class="log-body">
+      {#if eventsLoading}
+        <p class="muted">Loading…</p>
+      {:else if events.length === 0}
+        <p class="muted">No events recorded yet.</p>
+      {:else}
+        <table class="log">
+          <thead><tr><th>When</th><th>Event</th><th>Who</th><th>IP</th><th>Details</th></tr></thead>
+          <tbody>
+            {#each events as e (e.id)}
+              <tr>
+                <td class="muted nowrap">{fmtWhen(e.created_at)}</td>
+                <td><span class="tag tag-{e.event_type}">{prettyEvent(e.event_type)}</span></td>
+                <td>{e.actor || "—"}</td>
+                <td class="muted">{e.ip || "—"}</td>
+                <td class="muted">{e.path ? prettyPath(e.path) : (e.detail || "—")}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    </div>
+  </div>
 </div>
 
 <style>
@@ -264,4 +326,18 @@
   .msg { margin: 16px 0 0; font-size: 14px; }
   .msg.err { color: #b3261e; }
   .msg.ok-msg { color: #1b7a43; }
+
+  /* Activity log card */
+  .log-card { margin-top: 22px; }
+  .pill-alert { background: #fbe3e0 !important; color: #a1392b !important; }
+  .log-body { padding: 8px 8px 12px; overflow-x: auto; }
+  .log { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .log th { text-align: left; font-family: var(--mono, monospace); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #8a8984; padding: 8px 12px; border-bottom: 1px solid #ece8df; }
+  .log td { padding: 9px 12px; border-bottom: 1px solid #f3f0e9; vertical-align: middle; }
+  .nowrap { white-space: nowrap; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef2f6; color: #4a6b8a; white-space: nowrap; }
+  .tag-admin_login_success { background: #dff2e6; color: #1b7a43; }
+  .tag-admin_login_failed { background: #fbefe0; color: #9a5b00; }
+  .tag-admin_login_locked { background: #fbe3e0; color: #a1392b; }
+  .tag-admin_action { background: #eef2f6; color: #2a5a86; }
 </style>

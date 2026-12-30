@@ -41,6 +41,7 @@ import pool from '$lib/server/db';
 import { signSession, sessionCookieOpts } from '$lib/server/session';
 import { failureCount, recordFailure, clearFailures } from '$lib/server/rateLimit';
 import { verifyTOTP } from '$lib/server/totp';
+import { logEvent, alertLockout } from '$lib/server/audit';
 
 export const POST = async ({ request, cookies, getClientAddress }) => {
   try {
@@ -50,11 +51,14 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
     const rlKey = 'admin-login:' + ip;
     const MAX_FAILS = 8;
     const WINDOW_MS = 15 * 60 * 1000;
-    if (failureCount(rlKey, WINDOW_MS) >= MAX_FAILS) {
-      return json({ message: 'Too many failed attempts. Please wait a few minutes and try again.' }, { status: 429 });
-    }
 
     const { email, password, token } = await request.json();
+
+    if (failureCount(rlKey, WINDOW_MS) >= MAX_FAILS) {
+      logEvent({ type: 'admin_login_locked', actor: email || null, ip, detail: 'Locked out after repeated failures' });
+      alertLockout({ actor: email, ip }); // throttled email alert (fire-and-forget)
+      return json({ message: 'Too many failed attempts. Please wait a few minutes and try again.' }, { status: 429 });
+    }
 
     const result = await pool.query(
       'SELECT * FROM admin_users WHERE username = $1',
@@ -62,8 +66,12 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
     );
 
     // Generic message (don't reveal whether the username exists). Records a
-    // failed attempt toward the throttle.
-    const invalid = () => { recordFailure(rlKey); return json({ message: 'Invalid username or password.' }, { status: 401 }); };
+    // failed attempt toward the throttle + logs it.
+    const invalid = () => {
+      recordFailure(rlKey);
+      logEvent({ type: 'admin_login_failed', actor: email || null, ip, detail: 'Invalid username or password' });
+      return json({ message: 'Invalid username or password.' }, { status: 401 });
+    };
 
     if (result.rows.length === 0) return invalid();
 
@@ -91,12 +99,14 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
       if (!token) return json({ mfaRequired: true }, { status: 200 });
       if (!verifyTOTP(admin.mfa_secret, token)) {
         recordFailure(rlKey);
+        logEvent({ type: 'admin_login_failed', actor: email || null, actorId: admin.id, ip, detail: 'Invalid 2FA code' });
         return json({ message: 'Invalid authentication code.' }, { status: 401 });
       }
     }
 
     // Success — clear the failed-attempt counter and issue a signed session.
     clearFailures(rlKey);
+    logEvent({ type: 'admin_login_success', actor: admin.username, actorId: admin.id, ip });
     cookies.set('admin', signSession({ id: admin.id, username: admin.username }), sessionCookieOpts(60 * 60 * 12));
 
     return json({

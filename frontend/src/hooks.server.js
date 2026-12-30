@@ -15,6 +15,7 @@
 //}
 
 import { readSession } from '$lib/server/session';
+import { logEvent } from '$lib/server/audit';
 
 export async function handle({ event, resolve }) {
   // Verify the signed `user` cookie. A tampered/forged cookie fails the HMAC
@@ -27,5 +28,25 @@ export async function handle({ event, resolve }) {
   event.locals.admin = admin && admin.id ? admin : null;
   event.locals.isAdmin = !!event.locals.admin;
 
-  return resolve(event);
+  const response = await resolve(event);
+
+  // Audit trail: log every successful admin mutation (any POST to /api/admin/*,
+  // except the auth endpoints which log themselves). Future-proof — new admin
+  // endpoints are captured automatically with no extra code.
+  try {
+    const p = event.url.pathname;
+    if (event.request.method === 'POST' && p.startsWith('/api/admin/')
+        && !p.startsWith('/api/admin/login') && !p.startsWith('/api/admin/logout')
+        && event.locals.isAdmin && response.status < 400) {
+      await logEvent({
+        type: 'admin_action',
+        actor: event.locals.admin?.username,
+        actorId: event.locals.admin?.id,
+        ip: event.getClientAddress(),
+        path: p,
+      });
+    }
+  } catch { /* never break the response on an audit failure */ }
+
+  return response;
 }

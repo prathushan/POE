@@ -6,6 +6,7 @@
   let busy = $state(false);
   let message = $state("");
   let error = $state("");
+  let copied = $state(false);
 
   // enrollment state
   let setupMode = $state(false);
@@ -13,6 +14,7 @@
   let otpauth = $state("");
   let code = $state("");
   let disableCode = $state("");
+  let showDisable = $state(false);
 
   onMount(async () => {
     try { if (!localStorage.getItem("admin")) { window.location.href = "/admin/login"; return; } } catch {}
@@ -47,7 +49,9 @@
     if (!box) return;
     box.innerHTML = "";
     if (ok && window.QRCode && otpauth) {
-      new window.QRCode(box, { text: otpauth, width: 180, height: 180, correctLevel: window.QRCode.CorrectLevel.M });
+      new window.QRCode(box, { text: otpauth, width: 172, height: 172, correctLevel: window.QRCode.CorrectLevel.M });
+    } else {
+      box.innerHTML = '<span class="qr-fallback">Use the key below to add it manually.</span>';
     }
   }
 
@@ -62,6 +66,10 @@
       setTimeout(renderQr, 0);
     } catch { error = "Could not start setup. Try again."; }
     busy = false;
+  }
+
+  async function copyKey() {
+    try { await navigator.clipboard.writeText(secret); copied = true; setTimeout(() => (copied = false), 1500); } catch {}
   }
 
   async function confirmEnable() {
@@ -88,7 +96,7 @@
 
   async function disableMfa() {
     error = ""; message = "";
-    if (!/^\d{6}$/.test(disableCode.trim())) { error = "Enter a current 6-digit code to turn MFA off."; return; }
+    if (!/^\d{6}$/.test(disableCode.trim())) { error = "Enter a current 6-digit code to turn 2FA off."; return; }
     busy = true;
     try {
       const r = await fetch("/api/admin/mfa/disable", {
@@ -96,9 +104,9 @@
         body: JSON.stringify({ code: disableCode.trim() }),
       });
       const d = await r.json();
-      if (r.ok) { enabled = false; disableCode = ""; message = "Two-factor authentication is now OFF."; }
+      if (r.ok) { enabled = false; disableCode = ""; showDisable = false; message = "Two-factor authentication is now OFF."; }
       else { error = d.message || "Incorrect code."; }
-    } catch { error = "Could not disable MFA. Try again."; }
+    } catch { error = "Could not disable 2FA. Try again."; }
     busy = false;
   }
 
@@ -124,47 +132,85 @@
   </div>
 
   <div class="card">
-    <h3>Two-factor authentication (2FA)</h3>
-    <p class="sub">Protect the admin login with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).</p>
+    <div class="card-head">
+      <div class="shield" class:on={enabled}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>{#if enabled}<path d="m9 12 2 2 4-4"/>{:else}<path d="M12 8v4"/><path d="M12 16h.01"/>{/if}</svg>
+      </div>
+      <div class="card-head-text">
+        <h3>Two-factor authentication</h3>
+        <p class="sub">An extra code from an authenticator app at every admin login.</p>
+      </div>
+      {#if !loading}
+        <span class="pill" class:pill-on={enabled}>{enabled ? "ON" : "OFF"}</span>
+      {/if}
+    </div>
 
-    {#if loading}
-      <p class="muted">Loading…</p>
-    {:else if enabled && !setupMode}
-      <p class="status on">● 2FA is ON</p>
-      <p class="sub">Every admin sign-in now requires your 6-digit code.</p>
-      <div class="danger">
-        <label>Turn 2FA off (enter a current code)</label>
-        <input inputmode="numeric" maxlength="6" placeholder="6-digit code" bind:value={disableCode} />
-        <button class="btn-ghost" on:click={disableMfa} disabled={busy}>Disable 2FA</button>
-      </div>
-    {:else if setupMode}
-      <ol class="steps">
-        <li>Open your authenticator app and add a new account.</li>
-        <li><b>Scan this QR code</b> — or enter the key manually:</li>
-      </ol>
-      <div id="qrbox" class="qrbox"></div>
-      <div class="key">
-        <span class="muted">Can't scan? Enter this key:</span>
-        <code>{secret}</code>
-      </div>
-      <label>Then enter the 6-digit code it shows:</label>
-      <input inputmode="numeric" maxlength="6" placeholder="6-digit code" bind:value={code} on:keydown={(e) => e.key === 'Enter' && confirmEnable()} />
-      <div class="row">
-        <button class="btn-primary" on:click={confirmEnable} disabled={busy}>Turn on 2FA</button>
-        <button class="btn-ghost" on:click={cancelSetup} disabled={busy}>Cancel</button>
-      </div>
-    {:else}
-      <p class="status off">● 2FA is OFF</p>
-      <button class="btn-primary" on:click={startSetup} disabled={busy}>Enable 2FA</button>
-    {/if}
+    <div class="card-body">
+      {#if loading}
+        <p class="muted">Loading…</p>
 
-    {#if error}<p class="msg err">{error}</p>{/if}
-    {#if message}<p class="msg ok">{message}</p>{/if}
+      {:else if enabled && !setupMode}
+        <div class="banner ok">
+          <b>Two-factor authentication is active.</b>
+          Every admin sign-in now requires your 6-digit code.
+        </div>
+        {#if !showDisable}
+          <button class="btn-ghost danger-ghost" on:click={() => (showDisable = true)}>Turn off 2FA</button>
+        {:else}
+          <div class="disable-box">
+            <label>Enter a current 6-digit code to turn 2FA off</label>
+            <div class="inline">
+              <input inputmode="numeric" maxlength="6" placeholder="000000" bind:value={disableCode} />
+              <button class="btn-ghost danger-ghost" on:click={disableMfa} disabled={busy}>Disable</button>
+              <button class="btn-text" on:click={() => { showDisable = false; disableCode = ''; error=''; }}>Cancel</button>
+            </div>
+          </div>
+        {/if}
+
+      {:else if setupMode}
+        <div class="setup">
+          <ol class="steps">
+            <li>Open an authenticator app — <span class="apps">Google Authenticator, Microsoft Authenticator, Authy, 1Password</span>.</li>
+            <li>Add a new account by scanning this QR code.</li>
+            <li>Enter the 6-digit code it shows to finish.</li>
+          </ol>
+
+          <div class="qr-wrap">
+            <div id="qrbox" class="qrbox"></div>
+          </div>
+
+          <div class="key-row">
+            <span class="key-label">Can't scan? Enter this key manually</span>
+            <div class="key-copy">
+              <code>{secret}</code>
+              <button class="btn-text" on:click={copyKey}>{copied ? "Copied ✓" : "Copy"}</button>
+            </div>
+          </div>
+
+          <label>6-digit code from your app</label>
+          <input class="code-input" inputmode="numeric" maxlength="6" placeholder="000000" bind:value={code} on:keydown={(e) => e.key === 'Enter' && confirmEnable()} />
+
+          <div class="row">
+            <button class="btn-primary" on:click={confirmEnable} disabled={busy}>{busy ? "Verifying…" : "Turn on 2FA"}</button>
+            <button class="btn-text" on:click={cancelSetup} disabled={busy}>Cancel</button>
+          </div>
+        </div>
+
+      {:else}
+        <div class="banner off">
+          Your admin account is protected by password only. Add 2FA for a second layer.
+        </div>
+        <button class="btn-primary" on:click={startSetup} disabled={busy}>{busy ? "Starting…" : "Enable 2FA"}</button>
+      {/if}
+
+      {#if error}<p class="msg err">{error}</p>{/if}
+      {#if message}<p class="msg ok-msg">{message}</p>{/if}
+    </div>
   </div>
 </div>
 
 <style>
-  .container { padding: 40px 10px 0 !important; background: var(--paper); }
+  .container { padding: 40px 10px 64px !important; background: var(--paper); min-height: calc(100vh - 430px); }
   .dash-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 25px; }
   .title { font-size: 28px; color: #1a3a5c; font-family: "DM Serif Display", Georgia, serif; margin-bottom: 0; }
   .dash-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -173,27 +219,57 @@
   .signout-btn { background: none; border: 1px solid #c9c4b8; border-radius: 6px; padding: 8px 14px; font-family: var(--sans); font-size: 13px; font-weight: 600; color: #1a3a5c; cursor: pointer; }
   .signout-btn:hover { background: #efe9dc; }
 
-  .card { background: #fff; border: 1px solid var(--g2, #e4e0d6); border-radius: 10px; padding: 26px; max-width: 520px; box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
-  .card h3 { margin: 0 0 6px; color: #1a3a5c; }
-  .sub { color: #6b6a66; font-size: 14px; margin: 0 0 16px; line-height: 1.5; }
-  .muted { color: #8a8984; font-size: 13px; }
-  .status { font-weight: 700; font-size: 15px; margin: 6px 0; }
-  .status.on { color: #1b7a43; }
-  .status.off { color: #9a5b00; }
-  .steps { margin: 0 0 14px; padding-left: 18px; color: #333; font-size: 14px; line-height: 1.6; }
-  .qrbox { width: 180px; height: 180px; margin: 6px 0 14px; display: flex; align-items: center; justify-content: center; }
-  .key { margin-bottom: 16px; font-size: 13px; }
-  .key code { display: inline-block; margin-top: 4px; background: #f4f1ea; border: 1px solid #e4e0d6; border-radius: 5px; padding: 6px 10px; letter-spacing: 2px; font-size: 14px; }
-  label { display: block; font-size: 13px; color: #444; margin: 10px 0 5px; }
-  input { width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; letter-spacing: 3px; }
-  .row { display: flex; gap: 10px; margin-top: 14px; }
-  .btn-primary { background: #1a3a5c; color: #fff; border: none; border-radius: 6px; padding: 11px 18px; font-weight: 600; cursor: pointer; }
+  .card { background: #fff; border: 1px solid #e7e3d9; border-radius: 12px; max-width: 560px; margin: 0 auto; box-shadow: 0 8px 26px rgba(26,58,92,0.07); overflow: hidden; }
+
+  .card-head { display: flex; align-items: center; gap: 14px; padding: 22px 24px; border-bottom: 1px solid #efece4; background: linear-gradient(180deg,#fcfbf8,#fff); }
+  .shield { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #f1ede2; color: #9a7b2e; }
+  .shield.on { background: #e7f3ec; color: #1b7a43; }
+  .card-head-text { flex: 1 1 auto; min-width: 0; }
+  .card-head h3 { margin: 0; color: #1a3a5c; font-size: 18px; }
+  .sub { color: #6b6a66; font-size: 13.5px; margin: 3px 0 0; line-height: 1.45; }
+  .pill { flex: 0 0 auto; font-size: 11px; font-weight: 700; letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; background: #efe9dc; color: #9a5b00; }
+  .pill-on { background: #dff2e6; color: #1b7a43; }
+
+  .card-body { padding: 22px 24px 26px; }
+
+  .banner { border-radius: 8px; padding: 13px 15px; font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+  .banner.ok { background: #f0f8f3; border: 1px solid #cfe9d9; color: #1c5236; }
+  .banner.off { background: #fbf7ee; border: 1px solid #ecdfc4; color: #6b5a2e; }
+
+  .steps { margin: 0 0 18px; padding-left: 20px; color: #333; font-size: 14px; line-height: 1.7; }
+  .steps .apps { color: #6b6a66; }
+
+  .qr-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
+  .qrbox { width: 172px; height: 172px; display: flex; align-items: center; justify-content: center; padding: 10px; background: #fff; border: 1px solid #e7e3d9; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .qr-fallback { font-size: 12px; color: #999; text-align: center; padding: 0 10px; }
+
+  .key-row { margin-bottom: 18px; }
+  .key-label { display: block; font-size: 12.5px; color: #8a8984; margin-bottom: 6px; }
+  .key-copy { display: flex; align-items: center; gap: 8px; }
+  .key-copy code { flex: 1 1 auto; background: #f6f3ec; border: 1px solid #e7e3d9; border-radius: 6px; padding: 9px 12px; letter-spacing: 2px; font-size: 13.5px; color: #333; overflow-x: auto; white-space: nowrap; }
+
+  label { display: block; font-size: 13px; color: #444; margin: 0 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid #ccc; border-radius: 7px; font-size: 15px; }
+  .code-input { letter-spacing: 8px; text-align: center; font-size: 20px; font-weight: 600; }
+  .inline { display: flex; align-items: center; gap: 8px; }
+  .inline input { width: 130px; letter-spacing: 4px; text-align: center; }
+
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .btn-primary { background: #1a3a5c; color: #fff; border: none; border-radius: 7px; padding: 12px 20px; font-weight: 600; font-size: 14px; cursor: pointer; }
   .btn-primary:hover { background: #16324a; }
   .btn-primary:disabled { opacity: .6; cursor: default; }
-  .btn-ghost { background: #fff; border: 1px solid #c9c4b8; border-radius: 6px; padding: 11px 16px; font-weight: 600; color: #1a3a5c; cursor: pointer; }
-  .btn-ghost:hover { background: #efe9dc; }
-  .danger { margin-top: 18px; padding-top: 16px; border-top: 1px solid #eee; }
-  .msg { margin-top: 14px; font-size: 14px; }
+  .btn-ghost { background: #fff; border: 1px solid #c9c4b8; border-radius: 7px; padding: 11px 16px; font-weight: 600; font-size: 14px; color: #1a3a5c; cursor: pointer; }
+  .btn-ghost:hover { background: #f3efe6; }
+  .danger-ghost { color: #a1392b; border-color: #e3c4bf; }
+  .danger-ghost:hover { background: #fbf1ef; }
+  .btn-text { background: none; border: none; color: #6b6a66; font-weight: 600; font-size: 14px; cursor: pointer; padding: 8px; }
+  .btn-text:hover { color: #1a3a5c; }
+
+  .disable-box { margin-top: 6px; padding: 16px; border: 1px solid #efece4; border-radius: 8px; background: #fbfaf7; }
+  .disable-box label { font-weight: 600; }
+
+  .muted { color: #8a8984; font-size: 13px; }
+  .msg { margin: 16px 0 0; font-size: 14px; }
   .msg.err { color: #b3261e; }
-  .msg.ok { color: #1b7a43; }
+  .msg.ok-msg { color: #1b7a43; }
 </style>

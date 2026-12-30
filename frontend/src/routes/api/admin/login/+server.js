@@ -39,15 +39,19 @@ import { json } from '@sveltejs/kit';
 import bcrypt from 'bcryptjs';
 import pool from '$lib/server/db';
 import { signSession, sessionCookieOpts } from '$lib/server/session';
-import { rateLimit } from '$lib/server/rateLimit';
+import { failureCount, recordFailure, clearFailures } from '$lib/server/rateLimit';
 import { verifyTOTP } from '$lib/server/totp';
 
 export const POST = async ({ request, cookies, getClientAddress }) => {
   try {
-    // Login protection: throttle attempts per IP to blunt brute-forcing.
+    // Login protection: block only after too many FAILED attempts from this IP
+    // (successful logins don't count and clear the counter).
     const ip = getClientAddress();
-    if (!rateLimit('admin-login:' + ip, { max: 10, windowMs: 15 * 60 * 1000 })) {
-      return json({ message: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 });
+    const rlKey = 'admin-login:' + ip;
+    const MAX_FAILS = 8;
+    const WINDOW_MS = 15 * 60 * 1000;
+    if (failureCount(rlKey, WINDOW_MS) >= MAX_FAILS) {
+      return json({ message: 'Too many failed attempts. Please wait a few minutes and try again.' }, { status: 429 });
     }
 
     const { email, password, token } = await request.json();
@@ -57,8 +61,9 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
       [email]
     );
 
-    // Generic message (don't reveal whether the username exists).
-    const invalid = () => json({ message: 'Invalid username or password.' }, { status: 401 });
+    // Generic message (don't reveal whether the username exists). Records a
+    // failed attempt toward the throttle.
+    const invalid = () => { recordFailure(rlKey); return json({ message: 'Invalid username or password.' }, { status: 401 }); };
 
     if (result.rows.length === 0) return invalid();
 
@@ -85,11 +90,13 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
     if (admin.mfa_enabled) {
       if (!token) return json({ mfaRequired: true }, { status: 200 });
       if (!verifyTOTP(admin.mfa_secret, token)) {
+        recordFailure(rlKey);
         return json({ message: 'Invalid authentication code.' }, { status: 401 });
       }
     }
 
-    // Set a signed server-side admin session cookie.
+    // Success — clear the failed-attempt counter and issue a signed session.
+    clearFailures(rlKey);
     cookies.set('admin', signSession({ id: admin.id, username: admin.username }), sessionCookieOpts(60 * 60 * 12));
 
     return json({

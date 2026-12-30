@@ -14,3 +14,23 @@ export function rateLimit(key, { max = 5, windowMs = 60 * 60 * 1000 } = {}) {
   buckets.set(key, recent);
   return true; // allowed
 }
+
+// Failure-based throttling for login: count only FAILED attempts within the
+// window, and clear them on a successful login. This never locks out someone
+// who is logging in correctly.
+export function failureCount(key, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const recent = (buckets.get(key) || []).filter((t) => now - t < windowMs);
+  buckets.set(key, recent);
+  return recent.length;
+}
+
+export function recordFailure(key) {
+  const arr = buckets.get(key) || [];
+  arr.push(Date.now());
+  buckets.set(key, arr);
+}
+
+export function clearFailures(key) {
+  buckets.delete(key);
+}

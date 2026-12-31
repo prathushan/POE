@@ -81,6 +81,6 @@ export const POST = async ({ request, locals }) => {
   } catch (err) {
     if (err instanceof UploadError) return json({ message: err.message }, { status: 400 });
     console.log('ADMIN ATTACH ERROR:', err);
-    return json({ message: err.message || 'Server error' }, { status: 500 });
+    return json({ message: 'Server error' }, { status: 500 });
   }
 };

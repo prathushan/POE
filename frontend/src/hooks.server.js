@@ -48,5 +48,15 @@ export async function handle({ event, resolve }) {
     }
   } catch { /* never break the response on an audit failure */ }
 
+  // Baseline security headers on every response.
+  const h = response.headers;
+  h.set('X-Content-Type-Options', 'nosniff');            // no MIME sniffing
+  h.set('X-Frame-Options', 'SAMEORIGIN');                // clickjacking: don't allow framing by other sites
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  if (event.url.protocol === 'https:') {
+    h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // HSTS (prod/https only)
+  }
+
   return response;
 }

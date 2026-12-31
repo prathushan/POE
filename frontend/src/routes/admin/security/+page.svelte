@@ -93,6 +93,7 @@
     admin_login_locked: "Lockout",
     admin_action: "Admin action",
     admin_login_blocked: "Blocked IP",
+    admin_access_denied: "Unauthorized",
     filer_login_failed: "Filer failed login",
   };
   const prettyEvent = (t) => EVENT_LABEL[t] || t;
@@ -529,6 +530,8 @@
   .tag-admin_login_success { background: #dff2e6; color: #1b7a43; }
   .tag-admin_login_failed { background: #fbefe0; color: #9a5b00; }
   .tag-admin_login_locked { background: #fbe3e0; color: #a1392b; }
+  .tag-admin_login_blocked { background: #fbe3e0; color: #a1392b; }
+  .tag-admin_access_denied { background: #f3e4f1; color: #8a3a7a; }
   .tag-admin_action { background: #eef2f6; color: #2a5a86; }
 
   .log-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 24px; font-size: 13px; }

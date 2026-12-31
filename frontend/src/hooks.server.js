@@ -15,7 +15,8 @@
 //}
 
 import { readSession } from '$lib/server/session';
-import { logEvent } from '$lib/server/audit';
+import { logEvent, alertSuspicious } from '$lib/server/audit';
+import { recordFailure, failureCount } from '$lib/server/rateLimit';
 
 export async function handle({ event, resolve }) {
   // Verify the signed `user` cookie. A tampered/forged cookie fails the HMAC
@@ -46,6 +47,18 @@ export async function handle({ event, resolve }) {
         path: p,
       });
     }
+
+    // Suspicious traffic: an unauthorized request to an admin endpoint (403 and
+    // not an admin) — i.e. someone probing the admin API. Log each one, and
+    // alert when an IP crosses a threshold within the window.
+    if (p.startsWith('/api/admin/') && !p.startsWith('/api/admin/login')
+        && !p.startsWith('/api/admin/logout') && response.status === 403
+        && !event.locals.isAdmin) {
+      const ip = event.getClientAddress();
+      logEvent({ type: 'admin_access_denied', ip, path: p, detail: 'Unauthorized admin request' });
+      recordFailure('susp:' + ip);
+      if (failureCount('susp:' + ip, 15 * 60 * 1000) >= 10) alertSuspicious({ ip, path: p });
+    }
   } catch { /* never break the response on an audit failure */ }
 
   // Baseline security headers on every response.
@@ -56,6 +69,28 @@ export async function handle({ event, resolve }) {
   h.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   if (event.url.protocol === 'https:') {
     h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // HSTS (prod/https only)
+  }
+
+  // Content-Security-Policy on HTML pages. Allowlists exactly the external
+  // resources the app loads (Google Tag Manager, the QR CDN, Google Fonts) and
+  // blocks everything else; frame-ancestors/object-src/base-uri harden further.
+  // 'unsafe-inline' is kept because SvelteKit hydration, Svelte scoped styles
+  // and GTM all use inline script/style — the allowlist still prevents loading
+  // off-list external scripts.
+  if ((h.get('content-type') || '').includes('text/html')) {
+    h.set('Content-Security-Policy', [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://cdnjs.cloudflare.com https://www.google-analytics.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: https:",
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.google-analytics.com https://www.google.com https://www.googleadservices.com https://*.g.doubleclick.net",
+      "frame-src https://www.googletagmanager.com",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '));
   }
 
   return response;

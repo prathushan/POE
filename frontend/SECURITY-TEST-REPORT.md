@@ -38,14 +38,23 @@ web vulnerabilities, with in-scope fixes applied. Verified on the running app.
 3. **No user enumeration** — filer login returns a single
    "Invalid email or password." for both unknown-email and wrong-password
    (admin login was already generic).
+4. **Content-Security-Policy** — added on HTML responses, allowlisting exactly
+   the external resources the app loads (Google Tag Manager + Analytics, the QR
+   CDN, Google Fonts) and blocking everything else, plus `frame-ancestors`,
+   `object-src 'none'`, `base-uri` and `form-action`. Verified in-browser: no
+   CSP violations; fonts, GTM/GA and the QR all work.
+5. **Suspicious-traffic detection** — repeated unauthorized requests to admin
+   endpoints (403s from non-admins = probing/scanning) are logged as
+   `admin_access_denied` and trigger an email alert once an IP crosses a
+   threshold.
 
-## Known / out of scope (recommended follow-ups)
-- **Content-Security-Policy**: not added yet — a strict CSP needs careful tuning
-  against the external resources the app uses (Google Tag Manager, the QR CDN
-  script, Google Fonts) to avoid breaking them. Recommended as a follow-up,
-  ideally rolled out in report-only mode first.
+## Out of scope (other points / infra)
 - **Network-level protections** (WAF, DDoS, bot filtering): Cloudflare — Point 1.
 - **DB/infra hardening** (RDS private, TLS cert verification): Point 4.
+- **CSP note:** uses `'unsafe-inline'` for script/style (required by SvelteKit
+  hydration, Svelte scoped styles and GTM). Tightening that to nonces/hashes is
+  a possible future enhancement; the allowlist already blocks off-list external
+  scripts.
 
 ## How to re-test
 - `security-check-point2.sh` — access control + signed sessions (5 checks).

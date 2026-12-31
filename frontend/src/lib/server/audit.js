@@ -40,3 +40,26 @@ export async function alertLockout({ actor, ip }) {
     console.error('alertLockout email failed:', e?.message);
   }
 }
+
+// Email on a burst of unauthorized admin requests from one IP (probing /
+// scanning). Throttled to 1/IP/30min.
+export async function alertSuspicious({ ip, path }) {
+  if (process.env.POE_DISABLE_ALERT_EMAIL) return; // test-only guard
+  if (!rateLimit('alert-suspicious:' + ip, { max: 1, windowMs: 30 * 60 * 1000 })) return;
+  const to = env.ADMIN_NOTIFY_TO || 'contact@proxyopenexchange.org';
+  try {
+    await sendMail({
+      to,
+      subject: 'POE security alert — suspicious traffic (repeated unauthorized admin requests)',
+      text:
+        `An IP is making repeated unauthorized requests to admin endpoints — this ` +
+        `looks like probing or scanning.\n\n` +
+        `IP address: ${ip || '(unknown)'}\n` +
+        `Latest path: ${path || '(unknown)'}\n` +
+        `Time (UTC): ${new Date().toISOString()}\n\n` +
+        `You can block this IP from the admin Security → Blocked IPs tab.`,
+    });
+  } catch (e) {
+    console.error('alertSuspicious email failed:', e?.message);
+  }
+}

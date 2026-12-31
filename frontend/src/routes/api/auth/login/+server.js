@@ -118,7 +118,12 @@ export const POST = async ({ request, cookies }) => {
       return json({ message: 'Wrong password' }, { status: 400 });
 
     }
- 
+
+    // Suspended accounts can't sign in (reversible — admin can reactivate).
+    if (user.suspended) {
+      return json({ message: 'Your account has been suspended. Please contact the administrator.' }, { status: 403 });
+    }
+
     // ✅ SET COOKIE (THIS IS THE NEW PART)
 
    

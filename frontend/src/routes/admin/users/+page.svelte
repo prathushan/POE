@@ -51,6 +51,22 @@
     }
   }
 
+  // Suspend / reactivate a filer's login (reversible). Published filings are
+  // unaffected.
+  async function suspendUser(suspended) {
+    if (!editUser) return;
+    if (suspended && !confirm(`Suspend "${editUser.org_name || 'this filer'}"? They won't be able to log in. This is reversible and does not affect their published filings.`)) return;
+    busy = true;
+    try {
+      const r = await fetch("/api/admin/suspend-user", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editUser.id, suspended }),
+      });
+      if (r.ok) { editUser = { ...editUser, suspended }; await load(true); }
+    } catch {}
+    busy = false;
+  }
+
   const hasPending = (u) => !!u && (u.pending_cik != null || u.pending_org_name != null);
   const pendingCount = $derived(users.filter(hasPending).length);
   const unverifiedCount = $derived(users.filter((u) => !u.verified).length);
@@ -360,6 +376,25 @@
                     Changing this sets the account back to <b>Not verified</b>, which the filer sees in their own Account Settings. Use it only if the account was verified by mistake.
                   {:else}
                     Verifying marks this organization as confirmed — the filer sees the updated status in their own Account Settings. It doesn't approve their filings, which are reviewed separately in the <a href="/admin/dashboard">dashboard</a>.
+                  {/if}
+                </p>
+              </dd>
+
+              <dt>Access</dt>
+              <dd>
+                <div class="status-line">
+                  <span class="status-ind {editUser.suspended ? 'pending' : 'ok'}">{editUser.suspended ? "Suspended" : "Active"}</span>
+                  {#if editUser.suspended}
+                    <button class="btn btn-success btn-xs" on:click={() => suspendUser(false)} disabled={busy}>Reactivate</button>
+                  {:else}
+                    <button class="btn btn-warn btn-xs" on:click={() => suspendUser(true)} disabled={busy}>Suspend login</button>
+                  {/if}
+                </div>
+                <p class="info-note">
+                  {#if editUser.suspended}
+                    This filer <b>can't sign in</b>. Reactivate to restore access — their published filings are unaffected.
+                  {:else}
+                    Suspending blocks this filer from logging in (reversible). Their published filings stay public.
                   {/if}
                 </p>
               </dd>

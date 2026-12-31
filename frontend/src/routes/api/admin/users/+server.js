@@ -25,6 +25,7 @@ export const GET = async ({ setHeaders, locals }) => {
         u.email,
         u.contact_name,
         u.verified,
+        u.suspended,
         u.created_at,
         to_char(u.created_at, 'MM/DD/YYYY') AS registered,
         u.newsletter_opt_in,

@@ -54,6 +54,12 @@ export const POST = async ({ request, cookies, getClientAddress }) => {
 
     const { email, password, token } = await request.json();
 
+    // Manually blocked IPs can't log in at all.
+    if ((await pool.query('SELECT 1 FROM blocked_ips WHERE ip = $1', [ip])).rows.length) {
+      logEvent({ type: 'admin_login_blocked', actor: email || null, ip, detail: 'Blocked IP attempted login' });
+      return json({ message: 'Access from your network has been blocked. Contact the administrator.' }, { status: 403 });
+    }
+
     if (failureCount(rlKey, WINDOW_MS) >= MAX_FAILS) {
       logEvent({ type: 'admin_login_locked', actor: email || null, ip, detail: 'Locked out after repeated failures' });
       alertLockout({ actor: email, ip }); // throttled email alert (fire-and-forget)

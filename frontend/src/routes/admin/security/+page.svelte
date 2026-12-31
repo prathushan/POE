@@ -29,11 +29,45 @@
 
   const RANGE_LABEL = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all time" };
 
+  // Tabs + IP blocking
+  let activeTab = $state("mfa"); // 'mfa' | 'activity' | 'blocked'
+  let blocked = $state([]);
+  let blockedLoading = $state(true);
+  let newBlockIp = $state("");
+  let newBlockReason = $state("");
+
   onMount(async () => {
     try { if (!localStorage.getItem("admin")) { window.location.href = "/admin/login"; return; } } catch {}
     await refreshStatus();
     await loadEvents(true);
+    await loadBlocked();
   });
+
+  async function loadBlocked() {
+    blockedLoading = true;
+    try { const r = await fetch("/api/admin/blocked-ips"); if (r.ok) blocked = (await r.json()).blocked || []; } catch {}
+    blockedLoading = false;
+  }
+  const isBlocked = (ip) => blocked.some((b) => b.ip === ip);
+  async function blockIp(ip, reason = "") {
+    if (!ip || ip === "::1" || ip === "127.0.0.1") return;
+    try {
+      const r = await fetch("/api/admin/block-ip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ip, reason }) });
+      if (r.ok) await loadBlocked();
+    } catch {}
+  }
+  async function addBlock() {
+    const ip = newBlockIp.trim();
+    if (!ip) return;
+    await blockIp(ip, newBlockReason.trim());
+    newBlockIp = ""; newBlockReason = "";
+  }
+  async function unblockIp(ip) {
+    try {
+      const r = await fetch("/api/admin/unblock-ip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ip }) });
+      if (r.ok) await loadBlocked();
+    } catch {}
+  }
 
   async function loadEvents(reset = true) {
     if (reset) eventsLoading = true; else loadingMore = true;
@@ -58,6 +92,7 @@
     admin_login_failed: "Failed login",
     admin_login_locked: "Lockout",
     admin_action: "Admin action",
+    admin_login_blocked: "Blocked IP",
     filer_login_failed: "Filer failed login",
   };
   const prettyEvent = (t) => EVENT_LABEL[t] || t;
@@ -165,6 +200,18 @@
 <div class="container">
   <AdminNav title="Admin Security" />
 
+  <div class="tabs">
+    <button class="tab" class:active={activeTab === 'mfa'} on:click={() => (activeTab = 'mfa')}>
+      Two-Factor Authentication
+      <span class="tab-pill" class:on={enabled}>{enabled ? "ON" : "OFF"}</span>
+    </button>
+    <button class="tab" class:active={activeTab === 'activity'} on:click={() => (activeTab = 'activity')}>Activity Log</button>
+    <button class="tab" class:active={activeTab === 'blocked'} on:click={() => (activeTab = 'blocked')}>
+      Blocked IPs{#if blocked.length}<span class="tab-count">{blocked.length}</span>{/if}
+    </button>
+  </div>
+
+  {#if activeTab === 'mfa'}
   <div class="card">
     <div class="card-head">
       <div class="shield" class:on={enabled}>
@@ -242,6 +289,7 @@
     </div>
   </div>
 
+  {:else if activeTab === 'activity'}
   <!-- Recent security activity -->
   <div class="card log-card">
     <div class="card-head">
@@ -295,7 +343,16 @@
                   <td class="muted nowrap">{fmtWhen(e.created_at)}</td>
                   <td><span class="tag tag-{e.event_type}">{prettyEvent(e.event_type)}</span></td>
                   <td class="who">{e.actor || "—"}</td>
-                  <td class="muted">{e.ip || "—"}</td>
+                  <td class="muted ip-cell">
+                    <span>{e.ip || "—"}</span>
+                    {#if e.ip && e.ip !== "::1" && e.ip !== "127.0.0.1"}
+                      {#if isBlocked(e.ip)}
+                        <span class="blocked-tag">blocked</span>
+                      {:else}
+                        <button class="block-btn" title="Block this IP from admin login" on:click={() => blockIp(e.ip, prettyEvent(e.event_type))}>Block</button>
+                      {/if}
+                    {/if}
+                  </td>
                   <td class="muted">{e.path ? prettyPath(e.path) : (e.detail || "—")}</td>
                 </tr>
               {/each}
@@ -311,6 +368,48 @@
       {/if}
     </div>
   </div>
+
+  {:else}
+  <!-- Blocked IPs -->
+  <div class="card">
+    <div class="card-head">
+      <div class="shield"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>
+      <div class="card-head-text">
+        <h3>Blocked IPs</h3>
+        <p class="sub">These addresses can't sign in to the admin. Add one below, or click <b>Block</b> on a row in the Activity Log.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="block-add">
+        <input placeholder="IP address (e.g. 203.0.113.5)" bind:value={newBlockIp} />
+        <input placeholder="Reason (optional)" bind:value={newBlockReason} />
+        <button class="btn-primary" on:click={addBlock} disabled={!newBlockIp.trim()}>Block IP</button>
+      </div>
+      {#if blockedLoading}
+        <p class="muted" style="margin-top:14px">Loading…</p>
+      {:else if blocked.length === 0}
+        <p class="muted" style="margin-top:14px">No IP addresses are blocked.</p>
+      {:else}
+        <div class="log-scroll" style="margin-top:14px">
+          <table class="log">
+            <thead><tr><th>IP</th><th>Reason</th><th>Blocked by</th><th>When</th><th></th></tr></thead>
+            <tbody>
+              {#each blocked as b (b.ip)}
+                <tr>
+                  <td class="who">{b.ip}</td>
+                  <td class="muted">{b.reason || "—"}</td>
+                  <td class="muted">{b.blocked_by || "—"}</td>
+                  <td class="muted nowrap">{fmtWhen(b.created_at)}</td>
+                  <td><button class="block-btn unblock" on:click={() => unblockIp(b.ip)}>Unblock</button></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </div>
+  </div>
+  {/if}
 </div>
 
 <style>
@@ -377,8 +476,29 @@
   .msg.err { color: #b3261e; }
   .msg.ok-msg { color: #1b7a43; }
 
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid #e4e0d6; flex-wrap: wrap; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 11px 16px; font-size: 14px; font-weight: 600; color: #6b6a66; cursor: pointer; }
+  .tab:hover { color: #1a3a5c; }
+  .tab.active { color: #1a3a5c; border-bottom-color: var(--gold, #c9a84c); }
+  .tab-pill { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; background: #efe9dc; color: #9a5b00; }
+  .tab-pill.on { background: #dff2e6; color: #1b7a43; }
+  .tab-count { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #fbe3e0; color: #a1392b; }
+
+  /* Block controls */
+  .ip-cell { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .block-btn { background: #fff; border: 1px solid #e3c4bf; color: #a1392b; border-radius: 6px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .block-btn:hover { background: #fbf1ef; }
+  .block-btn.unblock { border-color: #c9c4b8; color: #1a3a5c; }
+  .block-btn.unblock:hover { background: #f3efe6; }
+  .blocked-tag { font-size: 11px; font-weight: 700; color: #a1392b; background: #fbe3e0; border-radius: 999px; padding: 2px 8px; }
+  .block-add { display: flex; gap: 10px; flex-wrap: wrap; }
+  .block-add input { padding: 10px 13px; border: 1px solid #ccc; border-radius: 7px; font-size: 14px; }
+  .block-add input:first-child { width: 220px; }
+  .block-add input:nth-child(2) { flex: 1 1 200px; min-width: 160px; }
+
   /* Activity log card */
-  .log-card { margin-top: 22px; }
+  .log-card { margin-top: 0; }
   .refresh { flex: 0 0 auto; background: #fff; border: 1px solid #e0dccf; border-radius: 8px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: #5f6b78; cursor: pointer; }
   .refresh:hover { background: #f3f0e9; color: #1a3a5c; }
 

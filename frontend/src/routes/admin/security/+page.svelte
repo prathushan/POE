@@ -286,20 +286,22 @@
       {:else if events.length === 0}
         <p class="muted pad">No events in the {RANGE_LABEL[range]}.</p>
       {:else}
-        <table class="log">
-          <thead><tr><th>When</th><th>Event</th><th>Who</th><th>IP</th><th>Details</th></tr></thead>
-          <tbody>
-            {#each events as e (e.id)}
-              <tr>
-                <td class="muted nowrap">{fmtWhen(e.created_at)}</td>
-                <td><span class="tag tag-{e.event_type}">{prettyEvent(e.event_type)}</span></td>
-                <td class="who">{e.actor || "—"}</td>
-                <td class="muted">{e.ip || "—"}</td>
-                <td class="muted">{e.path ? prettyPath(e.path) : (e.detail || "—")}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <div class="log-scroll">
+          <table class="log">
+            <thead><tr><th>When</th><th>Event</th><th>Who</th><th>IP</th><th>Details</th></tr></thead>
+            <tbody>
+              {#each events as e (e.id)}
+                <tr>
+                  <td class="muted nowrap">{fmtWhen(e.created_at)}</td>
+                  <td><span class="tag tag-{e.event_type}">{prettyEvent(e.event_type)}</span></td>
+                  <td class="who">{e.actor || "—"}</td>
+                  <td class="muted">{e.ip || "—"}</td>
+                  <td class="muted">{e.path ? prettyPath(e.path) : (e.detail || "—")}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
         <div class="log-foot">
           <span class="muted">Showing {events.length} of {total}</span>
           {#if events.length < total}
@@ -393,10 +395,12 @@
   .chip.active { background: #1a3a5c; color: #fff; }
   .range-sel { border: 1px solid #ccc; border-radius: 7px; padding: 7px 11px; font-size: 13px; background: #fff; color: #1a3a5c; cursor: pointer; }
 
-  .log-body { padding: 0; overflow-x: auto; }
+  .log-body { padding: 0; }
   .pad { padding: 20px 24px; }
+  /* Fixed-height scroll area so the card stays the same size as events grow. */
+  .log-scroll { max-height: 360px; overflow: auto; }
   .log { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .log th { text-align: left; font-family: var(--mono, monospace); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #8a8984; padding: 11px 14px 9px; border-bottom: 1px solid #ece8df; background: #fcfbf8; }
+  .log th { position: sticky; top: 0; z-index: 1; text-align: left; font-family: var(--mono, monospace); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #8a8984; padding: 11px 14px 9px; border-bottom: 1px solid #ece8df; background: #fcfbf8; }
   .log td { padding: 10px 14px; border-bottom: 1px solid #f3f0e9; vertical-align: middle; }
   .log tbody tr:hover { background: #fcfbf7; }
   .log .who { font-weight: 600; color: #333; }

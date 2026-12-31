@@ -20,22 +20,38 @@
   // Security activity log
   let events = $state([]);
   let summary = $state(null);
+  let total = $state(0);
+  let range = $state("7d");
+  let typeFilter = $state("all");
   let eventsLoading = $state(true);
+  let loadingMore = $state(false);
+  const PAGE = 50;
+
+  const RANGE_LABEL = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all time" };
 
   onMount(async () => {
     try { if (!localStorage.getItem("admin")) { window.location.href = "/admin/login"; return; } } catch {}
     await refreshStatus();
-    await loadEvents();
+    await loadEvents(true);
   });
 
-  async function loadEvents() {
-    eventsLoading = true;
+  async function loadEvents(reset = true) {
+    if (reset) eventsLoading = true; else loadingMore = true;
+    const offset = reset ? 0 : events.length;
     try {
-      const r = await fetch("/api/admin/security-events?limit=50");
-      if (r.ok) { const d = await r.json(); events = d.events || []; summary = d.summary || null; }
+      const r = await fetch(`/api/admin/security-events?range=${range}&type=${typeFilter}&limit=${PAGE}&offset=${offset}`);
+      if (r.ok) {
+        const d = await r.json();
+        events = reset ? (d.events || []) : [...events, ...(d.events || [])];
+        total = d.total || 0;
+        summary = d.summary || null;
+      }
     } catch {}
-    eventsLoading = false;
+    eventsLoading = false; loadingMore = false;
   }
+
+  function setRange(r) { range = r; loadEvents(true); }
+  function setType(t) { typeFilter = t; loadEvents(true); }
 
   const EVENT_LABEL = {
     admin_login_success: "Login",
@@ -231,18 +247,44 @@
     <div class="card-head">
       <div class="shield"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
       <div class="card-head-text">
-        <h3>Recent security activity</h3>
+        <h3>Security activity</h3>
         <p class="sub">Admin logins, failed attempts, lockouts and admin actions.</p>
       </div>
-      {#if summary}
-        <span class="pill" class:pill-alert={Number(summary.locked_24h) > 0}>{summary.failed_24h} failed · {summary.locked_24h} locked (24h)</span>
-      {/if}
+      <button class="refresh" title="Refresh" on:click={() => loadEvents(true)} aria-label="Refresh">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
     </div>
+
+    <!-- Summary stats for the selected range -->
+    {#if summary}
+      <div class="stats">
+        <div class="stat"><span class="n">{summary.logins}</span><span class="l">Logins</span></div>
+        <div class="stat"><span class="n amber">{summary.failed}</span><span class="l">Failed</span></div>
+        <div class="stat"><span class="n red">{summary.locked}</span><span class="l">Lockouts</span></div>
+        <div class="stat"><span class="n blue">{summary.actions}</span><span class="l">Admin actions</span></div>
+      </div>
+    {/if}
+
+    <!-- Filters -->
+    <div class="filters">
+      <div class="chips">
+        {#each [["all","All"],["login","Logins"],["failed","Failed"],["locked","Lockouts"],["action","Actions"]] as [val,label]}
+          <button class="chip" class:active={typeFilter === val} on:click={() => setType(val)}>{label}</button>
+        {/each}
+      </div>
+      <select class="range-sel" bind:value={range} on:change={() => loadEvents(true)}>
+        <option value="24h">Last 24 hours</option>
+        <option value="7d">Last 7 days</option>
+        <option value="30d">Last 30 days</option>
+        <option value="all">All time</option>
+      </select>
+    </div>
+
     <div class="log-body">
       {#if eventsLoading}
-        <p class="muted">Loading…</p>
+        <p class="muted pad">Loading…</p>
       {:else if events.length === 0}
-        <p class="muted">No events recorded yet.</p>
+        <p class="muted pad">No events in the {RANGE_LABEL[range]}.</p>
       {:else}
         <table class="log">
           <thead><tr><th>When</th><th>Event</th><th>Who</th><th>IP</th><th>Details</th></tr></thead>
@@ -251,13 +293,19 @@
               <tr>
                 <td class="muted nowrap">{fmtWhen(e.created_at)}</td>
                 <td><span class="tag tag-{e.event_type}">{prettyEvent(e.event_type)}</span></td>
-                <td>{e.actor || "—"}</td>
+                <td class="who">{e.actor || "—"}</td>
                 <td class="muted">{e.ip || "—"}</td>
                 <td class="muted">{e.path ? prettyPath(e.path) : (e.detail || "—")}</td>
               </tr>
             {/each}
           </tbody>
         </table>
+        <div class="log-foot">
+          <span class="muted">Showing {events.length} of {total}</span>
+          {#if events.length < total}
+            <button class="load-more" on:click={() => loadEvents(false)} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load more"}</button>
+          {/if}
+        </div>
       {/if}
     </div>
   </div>
@@ -329,15 +377,38 @@
 
   /* Activity log card */
   .log-card { margin-top: 22px; }
-  .pill-alert { background: #fbe3e0 !important; color: #a1392b !important; }
-  .log-body { padding: 8px 8px 12px; overflow-x: auto; }
+  .refresh { flex: 0 0 auto; background: #fff; border: 1px solid #e0dccf; border-radius: 8px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: #5f6b78; cursor: pointer; }
+  .refresh:hover { background: #f3f0e9; color: #1a3a5c; }
+
+  .stats { display: flex; gap: 10px; padding: 16px 24px 4px; flex-wrap: wrap; }
+  .stat { flex: 1 1 90px; background: #faf8f3; border: 1px solid #efece4; border-radius: 9px; padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .stat .n { font-family: "DM Serif Display", Georgia, serif; font-size: 24px; line-height: 1; color: #1a3a5c; }
+  .stat .n.amber { color: #9a5b00; } .stat .n.red { color: #a1392b; } .stat .n.blue { color: #2a5a86; }
+  .stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8a8984; }
+
+  .filters { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 12px; flex-wrap: wrap; border-bottom: 1px solid #efece4; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: #f3f0e9; border: 1px solid transparent; border-radius: 999px; padding: 6px 13px; font-size: 12.5px; font-weight: 600; color: #5f6b78; cursor: pointer; }
+  .chip:hover { background: #ece7dd; }
+  .chip.active { background: #1a3a5c; color: #fff; }
+  .range-sel { border: 1px solid #ccc; border-radius: 7px; padding: 7px 11px; font-size: 13px; background: #fff; color: #1a3a5c; cursor: pointer; }
+
+  .log-body { padding: 0; overflow-x: auto; }
+  .pad { padding: 20px 24px; }
   .log { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .log th { text-align: left; font-family: var(--mono, monospace); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #8a8984; padding: 8px 12px; border-bottom: 1px solid #ece8df; }
-  .log td { padding: 9px 12px; border-bottom: 1px solid #f3f0e9; vertical-align: middle; }
+  .log th { text-align: left; font-family: var(--mono, monospace); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #8a8984; padding: 11px 14px 9px; border-bottom: 1px solid #ece8df; background: #fcfbf8; }
+  .log td { padding: 10px 14px; border-bottom: 1px solid #f3f0e9; vertical-align: middle; }
+  .log tbody tr:hover { background: #fcfbf7; }
+  .log .who { font-weight: 600; color: #333; }
   .nowrap { white-space: nowrap; }
-  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef2f6; color: #4a6b8a; white-space: nowrap; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #eef2f6; color: #4a6b8a; white-space: nowrap; }
   .tag-admin_login_success { background: #dff2e6; color: #1b7a43; }
   .tag-admin_login_failed { background: #fbefe0; color: #9a5b00; }
   .tag-admin_login_locked { background: #fbe3e0; color: #a1392b; }
   .tag-admin_action { background: #eef2f6; color: #2a5a86; }
+
+  .log-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 24px; font-size: 13px; }
+  .load-more { background: #fff; border: 1px solid #c9c4b8; border-radius: 7px; padding: 8px 16px; font-weight: 600; font-size: 13px; color: #1a3a5c; cursor: pointer; }
+  .load-more:hover { background: #f3efe6; }
+  .load-more:disabled { opacity: .6; cursor: default; }
 </style>

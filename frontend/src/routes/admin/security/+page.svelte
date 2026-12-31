@@ -422,7 +422,7 @@
   .signout-btn { background: none; border: 1px solid #c9c4b8; border-radius: 6px; padding: 8px 14px; font-family: var(--sans); font-size: 13px; font-weight: 600; color: #1a3a5c; cursor: pointer; }
   .signout-btn:hover { background: #efe9dc; }
 
-  .card { background: #fff; border: 1px solid #e7e3d9; border-radius: 12px; max-width: 560px; margin: 0 auto; box-shadow: 0 8px 26px rgba(26,58,92,0.07); overflow: hidden; }
+  .card { background: #fff; border: 1px solid #e7e3d9; border-radius: 12px; max-width: 880px; margin: 0 auto; box-shadow: 0 8px 26px rgba(26,58,92,0.07); overflow: hidden; }
 
   .card-head { display: flex; align-items: center; gap: 14px; padding: 22px 24px; border-bottom: 1px solid #efece4; background: linear-gradient(180deg,#fcfbf8,#fff); }
   .shield { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #f1ede2; color: #9a7b2e; }
@@ -477,7 +477,7 @@
   .msg.ok-msg { color: #1b7a43; }
 
   /* Tabs */
-  .tabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid #e4e0d6; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; max-width: 880px; margin: 0 auto 18px; border-bottom: 1px solid #e4e0d6; flex-wrap: wrap; }
   .tab { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 11px 16px; font-size: 14px; font-weight: 600; color: #6b6a66; cursor: pointer; }
   .tab:hover { color: #1a3a5c; }
   .tab.active { color: #1a3a5c; border-bottom-color: var(--gold, #c9a84c); }
